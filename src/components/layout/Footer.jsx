@@ -33,6 +33,10 @@ export function Footer() {
           <Link to="/create-task" className="hover:text-foreground hover:underline transition-colors">
             Create Task
           </Link>
+          <span>•</span>
+          <Link to="/mock-api" className="hover:text-foreground hover:underline transition-colors">
+            Mock API (Axios)
+          </Link>
         </div>
 
         <div>© 2026 PulseWorks AI. SOC2 Type II Certified.</div>

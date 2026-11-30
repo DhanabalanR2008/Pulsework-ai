@@ -413,7 +413,7 @@ export function WorkspaceProvider({ children }) {
 
   // Task methods
   const addTask = (taskData) => {
-    const newId = `TSK-${109 + tasks.length}`
+    const newId = createId('TSK')
     const newTask = {
       id: newId,
       title: taskData.title,
@@ -429,6 +429,24 @@ export function WorkspaceProvider({ children }) {
     pushActivity(currentUser.name, 'created task', `${newId}: ${newTask.title}`, 'task')
     pushAuditLog('TASK_CREATED', newId, 'Success')
     return newTask
+  }
+
+  const addMultipleTasks = (tasksList) => {
+    const createdTasks = tasksList.map((item) => ({
+      id: createId('TSK'),
+      title: item.title,
+      description: item.description || `Imported via Axios Mock API.`,
+      status: item.status || 'Todo',
+      priority: item.priority || 'Medium',
+      assigneeId: currentUser.id,
+      dueDate: '2026-12-05',
+      tags: item.tags || ['MockAPI', 'Axios'],
+      aiSummary: null,
+    }))
+    setTasks((prev) => [...createdTasks, ...prev])
+    pushActivity(currentUser.name, 'synced external tasks', `${createdTasks.length} tasks`, 'task')
+    pushAuditLog('TASKS_SYNCED', `${createdTasks.length} from Mock API`, 'Success')
+    return createdTasks
   }
 
   const deleteTask = (taskId) => {
@@ -635,6 +653,7 @@ export function WorkspaceProvider({ children }) {
     switchUser,
     tasks,
     addTask,
+    addMultipleTasks,
     deleteTask,
     summarizeTask,
     summarizeAllTasks,

@@ -11,6 +11,7 @@ import { AiAssistantPage } from '@/pages/AiAssistantPage'
 import { FilesPage } from '@/pages/FilesPage'
 import { ActivityChatPage } from '@/pages/ActivityChatPage'
 import { AuditLogsPage } from '@/pages/AuditLogsPage'
+import { MockApiPage } from '@/pages/MockApiPage'
 
 export function App() {
   return (
@@ -30,6 +31,7 @@ export function App() {
             <Route path="/ai" element={<AiAssistantPage />} />
             <Route path="/files" element={<FilesPage />} />
             <Route path="/activity" element={<ActivityChatPage />} />
+            <Route path="/mock-api" element={<MockApiPage />} />
             <Route path="/audit" element={<AuditLogsPage />} />
           </Route>
 

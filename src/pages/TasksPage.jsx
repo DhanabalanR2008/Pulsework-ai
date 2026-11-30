@@ -1,8 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  AlertCircle,
   Bot,
+  CheckCircle2,
+  Globe,
   Plus,
+  RefreshCw,
   Search,
   Sparkles,
   Trash2,
@@ -10,13 +14,42 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useWorkspace } from '@/context/useWorkspace'
+import { mockApiService } from '@/services/mockApiService'
 
 export function TasksPage() {
-  const { tasks, users, isAdmin, deleteTask, summarizeTask, summarizeAllTasks } = useWorkspace()
+  const { tasks, users, isAdmin, addMultipleTasks, deleteTask, summarizeTask, summarizeAllTasks } = useWorkspace()
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [priorityFilter, setPriorityFilter] = useState('All')
+
+  // Axios Mock API Sync State
+  const [syncingApi, setSyncingApi] = useState(false)
+  const [syncMessage, setSyncMessage] = useState(null)
+  const [syncError, setSyncError] = useState(null)
+
+  const handleSyncMockApi = async () => {
+    setSyncingApi(true)
+    setSyncMessage(null)
+    setSyncError(null)
+
+    try {
+      const res = await mockApiService.fetchMockTasks(4)
+      const mapped = res.data.map((item) => ({
+        title: item.title,
+        description: `Imported via Axios Mock API (/todos #${item.id}).`,
+        status: item.completed ? 'Completed' : 'Todo',
+        priority: item.id % 2 === 0 ? 'High' : 'Medium',
+        tags: ['MockAPI', 'Axios'],
+      }))
+      addMultipleTasks(mapped)
+      setSyncMessage(`Successfully fetched and imported ${res.data.length} tasks via Axios (${res.duration}ms)!`)
+    } catch (err) {
+      setSyncError(err.message || 'Failed to sync with Mock API')
+    } finally {
+      setSyncingApi(false)
+    }
+  }
 
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -71,6 +104,20 @@ export function TasksPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleSyncMockApi}
+            disabled={syncingApi}
+            className="gap-1.5"
+          >
+            {syncingApi ? (
+              <RefreshCw className="size-3.5 animate-spin" />
+            ) : (
+              <Globe className="size-3.5 text-primary" />
+            )}
+            <span>{syncingApi ? 'Syncing Axios...' : 'Sync Mock API'}</span>
+          </Button>
           <Button variant="outline" size="sm" onClick={summarizeAllTasks} className="gap-1.5">
             <Sparkles className="size-3.5 text-primary" />
             AI Summarize All
@@ -83,6 +130,20 @@ export function TasksPage() {
           </Link>
         </div>
       </div>
+
+      {/* Sync Status Banner */}
+      {syncMessage && (
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-2.5 text-xs text-emerald-700 dark:text-emerald-300">
+          <CheckCircle2 className="size-4 shrink-0" />
+          <span>{syncMessage}</span>
+        </div>
+      )}
+      {syncError && (
+        <div className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive">
+          <AlertCircle className="size-4 shrink-0" />
+          <span>{syncError}</span>
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="flex flex-wrap items-center gap-3">

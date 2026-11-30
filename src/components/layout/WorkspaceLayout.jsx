@@ -5,6 +5,7 @@ import {
   Bell,
   FileText,
   FolderKanban,
+  Globe,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -45,6 +46,7 @@ export function WorkspaceLayout() {
     { to: '/ai', label: 'AI Assistant', icon: Sparkles },
     { to: '/files', label: 'File Management', icon: FileText },
     { to: '/activity', label: 'Activity & Chat', icon: MessageSquare },
+    { to: '/mock-api', label: 'Mock API (Axios)', icon: Globe },
     { to: '/audit', label: 'Audit Logs', icon: ShieldAlert, lock: !isAdmin },
   ]
 
