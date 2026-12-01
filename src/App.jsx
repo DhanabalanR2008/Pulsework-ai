@@ -7,13 +7,12 @@ import { WorkspaceLayout } from '@/components/layout/WorkspaceLayout'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { CreateTaskPage } from '@/pages/CreateTaskPage'
 import { TasksPage } from '@/pages/TasksPage'
-import { AiAssistantPage } from '@/pages/AiAssistantPage'
 import { FilesPage } from '@/pages/FilesPage'
-import { ActivityChatPage } from '@/pages/ActivityChatPage'
 import { AuditLogsPage } from '@/pages/AuditLogsPage'
 import { MockApiPage } from '@/pages/MockApiPage'
 import { TaskDetailPage } from '@/pages/TaskDetailPage'
 import { EmployeesPage } from '@/pages/EmployeesPage'
+import { UsersPage } from '@/pages/UsersPage'
 import Employee from '@/pages/Employee'
 import Employees from '@/pages/Employees'
 import Employe from '@/pages/Employe'
@@ -35,10 +34,9 @@ export function App() {
             <Route path="/create-task" element={<CreateTaskPage />} />
             <Route path="/tasks" element={<TasksPage />} />
             <Route path="/tasks/:id" element={<TaskDetailPage />} />
-            <Route path="/ai" element={<AiAssistantPage />} />
             <Route path="/files" element={<FilesPage />} />
-            <Route path="/activity" element={<ActivityChatPage />} />
             <Route path="/employees" element={<EmployeesPage />} />
+            <Route path="/users" element={<UsersPage />} />
             <Route path="/employee" element={<Employee />} />
             <Route path="/employees-list" element={<Employees />} />
             <Route path="/employe" element={<Employe />} />

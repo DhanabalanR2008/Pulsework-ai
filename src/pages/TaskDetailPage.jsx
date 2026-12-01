@@ -138,6 +138,7 @@ export function TaskDetailPage() {
                   onChange={(e) => setStatus(e.target.value)}
                   className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none"
                 >
+                  <option value="Pending">Pending</option>
                   <option value="Todo">Todo</option>
                   <option value="In Progress">In Progress</option>
                   <option value="In Review">In Review</option>

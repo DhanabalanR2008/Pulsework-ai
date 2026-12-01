@@ -53,24 +53,6 @@ export function Navbar() {
           >
             Key Features
           </a>
-          <a
-            href="#ai-sandbox"
-            className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-          >
-            AI Engine
-          </a>
-          <Link
-            to="/dashboard"
-            className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-          >
-            Dashboard
-          </Link>
-          <Link
-            to="/create-task"
-            className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-          >
-            Create Task
-          </Link>
         </nav>
 
         {/* Action Controls */}
@@ -151,20 +133,6 @@ export function Navbar() {
             className="block w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-muted"
           >
             Landing Page
-          </Link>
-          <Link
-            to="/dashboard"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-muted"
-          >
-            Dashboard
-          </Link>
-          <Link
-            to="/create-task"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-muted"
-          >
-            Create Task
           </Link>
           <Link
             to="/login"

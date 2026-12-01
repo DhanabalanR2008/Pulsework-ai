@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { WorkspaceContext } from './WorkspaceContextInstance'
 import { taskApiService } from '../services/taskApiService'
+import { authApiService } from '../services/authApiService'
 
 const INITIAL_USERS = [
   {
@@ -316,11 +317,11 @@ export function WorkspaceProvider({ children }) {
         const remoteTasks = await taskApiService.getTasks()
         if (!active) return
         if (Array.isArray(remoteTasks) && remoteTasks.length > 0) {
-          setTasks(remoteTasks)
+          setTasks(remoteTasks.map((t) => ({ ...t, id: t._id || t.id })))
         } else if (Array.isArray(remoteTasks) && remoteTasks.length === 0) {
           const seeded = await taskApiService.createManyTasks(INITIAL_TASKS)
           if (active && Array.isArray(seeded)) {
-            setTasks(seeded)
+            setTasks(seeded.map((t) => ({ ...t, id: t._id || t.id })))
           }
         }
       } catch {
@@ -380,6 +381,7 @@ export function WorkspaceProvider({ children }) {
 
   // Auth methods
   const login = (email, password) => {
+    authApiService.login(email, password).catch(() => {})
     const matched = users.find((u) => u.email.toLowerCase() === email.toLowerCase().trim())
     if (matched) {
       setCurrentUser(matched)
@@ -407,6 +409,7 @@ export function WorkspaceProvider({ children }) {
   }
 
   const register = (data) => {
+    authApiService.register(data).catch(() => {})
     const initials = data.fullName
       .trim()
       .split(/\s+/)
@@ -464,7 +467,21 @@ export function WorkspaceProvider({ children }) {
     setTasks((prev) => [newTask, ...prev])
     pushActivity(currentUser.name, 'created task', `${newId}: ${newTask.title}`, 'task')
     pushAuditLog('TASK_CREATED', newId, 'Success')
-    taskApiService.createTask(newTask).catch(() => {})
+    taskApiService
+      .createTask({
+        ...newTask,
+        assignedTo: users.find((u) => u.id === newTask.assigneeId)?.name || currentUser.name,
+        actor: currentUser.name,
+        role: currentUser.role,
+      })
+      .then((saved) => {
+        if (saved?._id) {
+          setTasks((prev) =>
+            prev.map((t) => (t.id === newId ? { ...saved, id: saved._id } : t))
+          )
+        }
+      })
+      .catch(() => {})
     return newTask
   }
 

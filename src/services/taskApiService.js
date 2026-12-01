@@ -26,7 +26,7 @@ export const taskApiService = {
     return res.data
   },
   async updateTask(id, updates) {
-    const res = await backendClient.patch(`/tasks/${id}`, updates)
+    const res = await backendClient.put(`/tasks/${id}`, updates)
     return res.data
   },
   async deleteTask(id) {
