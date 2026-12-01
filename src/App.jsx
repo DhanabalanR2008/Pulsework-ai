@@ -12,6 +12,9 @@ import { FilesPage } from '@/pages/FilesPage'
 import { ActivityChatPage } from '@/pages/ActivityChatPage'
 import { AuditLogsPage } from '@/pages/AuditLogsPage'
 import { MockApiPage } from '@/pages/MockApiPage'
+import { TaskDetailPage } from '@/pages/TaskDetailPage'
+import { EmployeesPage } from '@/pages/EmployeesPage'
+import { SettingsPage } from '@/pages/SettingsPage'
 
 export function App() {
   return (
@@ -28,11 +31,14 @@ export function App() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/create-task" element={<CreateTaskPage />} />
             <Route path="/tasks" element={<TasksPage />} />
+            <Route path="/tasks/:id" element={<TaskDetailPage />} />
             <Route path="/ai" element={<AiAssistantPage />} />
             <Route path="/files" element={<FilesPage />} />
             <Route path="/activity" element={<ActivityChatPage />} />
+            <Route path="/employees" element={<EmployeesPage />} />
             <Route path="/mock-api" element={<MockApiPage />} />
             <Route path="/audit" element={<AuditLogsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
           </Route>
 
           {/* Catch-all fallback */}

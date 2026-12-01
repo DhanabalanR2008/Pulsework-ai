@@ -12,9 +12,11 @@ import {
   Menu,
   MessageSquare,
   Plus,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Users,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -46,8 +48,10 @@ export function WorkspaceLayout() {
     { to: '/ai', label: 'AI Assistant', icon: Sparkles },
     { to: '/files', label: 'File Management', icon: FileText },
     { to: '/activity', label: 'Activity & Chat', icon: MessageSquare },
+    { to: '/employees', label: 'Employees', icon: Users },
     { to: '/mock-api', label: 'Mock API (Axios)', icon: Globe },
     { to: '/audit', label: 'Audit Logs', icon: ShieldAlert, lock: !isAdmin },
+    { to: '/settings', label: 'Settings', icon: Settings },
   ]
 
   return (

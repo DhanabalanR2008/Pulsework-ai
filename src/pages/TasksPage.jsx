@@ -4,6 +4,7 @@ import {
   AlertCircle,
   Bot,
   CheckCircle2,
+  Eye,
   Globe,
   Plus,
   RefreshCw,
@@ -209,10 +210,15 @@ export function TasksPage() {
                   <tr key={task.id} className="align-top hover:bg-muted/20 transition-colors">
                     <td className="px-4 py-3 max-w-md">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs text-muted-foreground font-semibold">
+                        <Link
+                          to={`/tasks/${task.id}`}
+                          className="font-mono text-xs text-primary hover:underline font-semibold"
+                        >
                           {task.id}
-                        </span>
-                        <span className="font-medium text-foreground">{task.title}</span>
+                        </Link>
+                        <Link to={`/tasks/${task.id}`} className="font-medium text-foreground hover:text-primary transition-colors">
+                          {task.title}
+                        </Link>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
                         {task.description}
@@ -247,6 +253,11 @@ export function TasksPage() {
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-right">
                       <div className="inline-flex items-center gap-1">
+                        <Link to={`/tasks/${task.id}`} title="View / Edit task">
+                          <Button variant="ghost" size="icon-xs">
+                            <Eye className="size-3.5 text-muted-foreground" />
+                          </Button>
+                        </Link>
                         <Button
                           variant="ghost"
                           size="icon-xs"

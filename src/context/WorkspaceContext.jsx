@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { WorkspaceContext } from './WorkspaceContextInstance'
+import { taskApiService } from '../services/taskApiService'
 
 const INITIAL_USERS = [
   {
@@ -296,6 +297,41 @@ export function WorkspaceProvider({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(true)
 
   const [tasks, setTasks] = useState(INITIAL_TASKS)
+  const [dbStatus, setDbStatus] = useState({ connected: false, host: null, database: null })
+
+  useEffect(() => {
+    let active = true
+    async function syncWithMongoDB() {
+      try {
+        const health = await taskApiService.checkHealth()
+        if (!active) return
+        const connected = health?.mongodb?.state === 'connected'
+        setDbStatus({
+          connected,
+          host: health?.mongodb?.host || null,
+          database: health?.mongodb?.database || null,
+        })
+        if (!connected) return
+
+        const remoteTasks = await taskApiService.getTasks()
+        if (!active) return
+        if (Array.isArray(remoteTasks) && remoteTasks.length > 0) {
+          setTasks(remoteTasks)
+        } else if (Array.isArray(remoteTasks) && remoteTasks.length === 0) {
+          const seeded = await taskApiService.createManyTasks(INITIAL_TASKS)
+          if (active && Array.isArray(seeded)) {
+            setTasks(seeded)
+          }
+        }
+      } catch {
+        // Backend offline; keep local state
+      }
+    }
+    syncWithMongoDB()
+    return () => {
+      active = false
+    }
+  }, [])
   const [documents, setDocuments] = useState(INITIAL_DOCUMENTS)
   const [selectedDocId, setSelectedDocId] = useState('doc-1')
   const [activities, setActivities] = useState(INITIAL_ACTIVITIES)
@@ -428,6 +464,7 @@ export function WorkspaceProvider({ children }) {
     setTasks((prev) => [newTask, ...prev])
     pushActivity(currentUser.name, 'created task', `${newId}: ${newTask.title}`, 'task')
     pushAuditLog('TASK_CREATED', newId, 'Success')
+    taskApiService.createTask(newTask).catch(() => {})
     return newTask
   }
 
@@ -446,6 +483,7 @@ export function WorkspaceProvider({ children }) {
     setTasks((prev) => [...createdTasks, ...prev])
     pushActivity(currentUser.name, 'synced external tasks', `${createdTasks.length} tasks`, 'task')
     pushAuditLog('TASKS_SYNCED', `${createdTasks.length} from Mock API`, 'Success')
+    taskApiService.createManyTasks(createdTasks).catch(() => {})
     return createdTasks
   }
 
@@ -458,7 +496,17 @@ export function WorkspaceProvider({ children }) {
     setTasks((prev) => prev.filter((t) => t.id !== taskId))
     pushActivity(currentUser.name, 'deleted task', `${taskId}: ${task?.title || ''}`, 'security')
     pushAuditLog('TASK_DELETED', taskId, 'Success')
+    taskApiService.deleteTask(taskId).catch(() => {})
     return true
+  }
+
+  const updateTask = (taskId, updates) => {
+    setTasks((prev) =>
+      prev.map((t) => (t.id === taskId ? { ...t, ...updates } : t))
+    )
+    pushActivity(currentUser.name, 'updated task', taskId, 'task')
+    pushAuditLog('TASK_UPDATED', taskId, 'Success')
+    taskApiService.updateTask(taskId, updates).catch(() => {})
   }
 
   const generateTaskAISummary = (task) => {
@@ -652,8 +700,10 @@ export function WorkspaceProvider({ children }) {
     logout,
     switchUser,
     tasks,
+    dbStatus,
     addTask,
     addMultipleTasks,
+    updateTask,
     deleteTask,
     summarizeTask,
     summarizeAllTasks,
