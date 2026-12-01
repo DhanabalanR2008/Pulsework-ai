@@ -15,6 +15,8 @@ import { MockApiPage } from '@/pages/MockApiPage'
 import { TaskDetailPage } from '@/pages/TaskDetailPage'
 import { EmployeesPage } from '@/pages/EmployeesPage'
 import Employee from '@/pages/Employee'
+import Employees from '@/pages/Employees'
+import Employe from '@/pages/Employe'
 import { SettingsPage } from '@/pages/SettingsPage'
 
 export function App() {
@@ -38,6 +40,8 @@ export function App() {
             <Route path="/activity" element={<ActivityChatPage />} />
             <Route path="/employees" element={<EmployeesPage />} />
             <Route path="/employee" element={<Employee />} />
+            <Route path="/employees-list" element={<Employees />} />
+            <Route path="/employe" element={<Employe />} />
             <Route path="/mock-api" element={<MockApiPage />} />
             <Route path="/audit" element={<AuditLogsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
