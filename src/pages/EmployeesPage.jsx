@@ -71,10 +71,10 @@ export function EmployeesPage() {
   }
 
   const handleEdit = (emp) => {
-    setEditingId(emp.id)
+    setEditingId(emp._id || emp.id)
     setName(emp.name)
     setEmail(emp.email)
-    setRole(emp.role)
+    setRole(emp.role || 'Team Member')
     setDepartment(emp.department || 'Engineering')
   }
 
@@ -82,7 +82,7 @@ export function EmployeesPage() {
     setError(null)
     try {
       await employeeApiService.remove(id)
-      setEmployees((prev) => prev.filter((emp) => emp.id !== id))
+      setEmployees((prev) => prev.filter((emp) => (emp._id || emp.id) !== id))
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Failed to delete employee')
     }
@@ -170,9 +170,11 @@ export function EmployeesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {employees.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-muted/20">
-                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{emp.id}</td>
+                {employees.map((emp) => {
+                  const empId = emp._id || emp.id
+                  return (
+                  <tr key={empId} className="hover:bg-muted/20">
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{String(empId).slice(-6)}</td>
                     <td className="px-4 py-3">
                       <p className="font-medium text-foreground">{emp.name}</p>
                       <p className="text-xs text-muted-foreground">{emp.email}</p>
@@ -184,13 +186,14 @@ export function EmployeesPage() {
                         <Button variant="ghost" size="icon-xs" onClick={() => handleEdit(emp)} title="Edit">
                           <Edit2 className="size-3.5 text-primary" />
                         </Button>
-                        <Button variant="ghost" size="icon-xs" onClick={() => handleDelete(emp.id)} title="Delete" className="text-destructive">
+                        <Button variant="ghost" size="icon-xs" onClick={() => handleDelete(empId)} title="Delete" className="text-destructive">
                           <Trash2 className="size-3.5" />
                         </Button>
                       </div>
                     </td>
                   </tr>
-                ))}
+                  )
+                })}
                 {!loading && employees.length === 0 && (
                   <tr>
                     <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">
