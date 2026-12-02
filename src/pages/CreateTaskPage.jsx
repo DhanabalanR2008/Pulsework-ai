@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useForm, useWatch } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import {
   AlertCircle,
   CheckCircle2,
@@ -20,58 +22,80 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useWorkspace } from '@/context/useWorkspace'
+import { taskSchema } from '@/lib/validations'
 
 export function CreateTaskPage() {
-  const { users, currentUser, addTask } = useWorkspace()
+  const { users, addTask } = useWorkspace()
   const navigate = useNavigate()
-
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [status, setStatus] = useState('Todo')
-  const [priority, setPriority] = useState('Medium')
-  const [assigneeId, setAssigneeId] = useState(currentUser.id)
-  const [dueDate, setDueDate] = useState('2026-12-05')
-  const [tagsInput, setTagsInput] = useState('Security, MERN')
-
   const [errorMsg, setErrorMsg] = useState('')
   const [successMsg, setSuccessMsg] = useState('')
 
-  const handleCreateTask = (e) => {
-    e.preventDefault()
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    control,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(taskSchema),
+    defaultValues: {
+      title: '',
+      description: '',
+      status: 'Todo',
+      priority: 'Medium',
+      assigneeId: users[0]?.id || 'unassigned',
+      dueDate: '2026-12-05',
+      tagsInput: 'Security, MERN',
+    },
+  })
+
+  useEffect(() => {
+    if (users.length > 0) {
+      setValue('assigneeId', users[0].id)
+    } else {
+      setValue('assigneeId', 'unassigned')
+    }
+  }, [users, setValue])
+
+  const previewTitle = useWatch({ control, name: 'title' })
+  const previewDescription = useWatch({ control, name: 'description' })
+  const previewStatus = useWatch({ control, name: 'status' })
+  const previewPriority = useWatch({ control, name: 'priority' })
+  const previewAssigneeId = useWatch({ control, name: 'assigneeId' })
+  const previewDueDate = useWatch({ control, name: 'dueDate' })
+
+  const onSubmit = async (data) => {
     setErrorMsg('')
     setSuccessMsg('')
-
-    if (!title.trim()) {
-      setErrorMsg('Task Title is required.')
-      return
-    }
-
-    const tags = tagsInput
+    const tags = (data.tagsInput || '')
       .split(',')
       .map((t) => t.trim())
       .filter(Boolean)
 
-    const newTask = addTask({
-      title: title.trim(),
-      description: description.trim(),
-      status,
-      priority,
-      assigneeId,
-      dueDate,
-      tags,
-    })
+    try {
+      const newTask = await addTask({
+        title: data.title,
+        description: data.description,
+        status: data.status,
+        priority: data.priority,
+        assigneeId: data.assigneeId || 'unassigned',
+        dueDate: data.dueDate,
+        tags,
+      })
 
-    setSuccessMsg(`Task ${newTask.id} created successfully! Redirecting to Task Management...`)
-    setTimeout(() => {
-      navigate('/tasks')
-    }, 600)
+      setSuccessMsg(`Task ${newTask.id} created successfully! Redirecting to Task Management...`)
+      setTimeout(() => {
+        navigate('/tasks')
+      }, 600)
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || err.message || 'Failed to create task in MongoDB.')
+    }
   }
 
-  const selectedAssignee = users.find((u) => u.id === assigneeId)
+  const selectedAssignee = users.find((u) => u.id === previewAssigneeId)
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
-      {/* Header */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
           Create New Enterprise Task
@@ -82,7 +106,6 @@ export function CreateTaskPage() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-3">
-        {/* Create Task Form */}
         <Card className="md:col-span-2 shadow-sm">
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -112,17 +135,19 @@ export function CreateTaskPage() {
               </div>
             )}
 
-            <form onSubmit={handleCreateTask} className="space-y-4">
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="task-title">Task Title</Label>
                 <Input
                   id="task-title"
                   type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g., Implement Distributed Audit Log Telemetry"
+                  aria-invalid={Boolean(errors.title)}
+                  {...register('title')}
                 />
+                {errors.title && (
+                  <p className="text-xs text-destructive">{errors.title.message}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -130,11 +155,13 @@ export function CreateTaskPage() {
                 <textarea
                   id="task-desc"
                   rows={4}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
                   placeholder="Describe scope, architectural requirements, milestones, and blockers..."
                   className="flex w-full rounded-lg border border-input bg-background p-3 text-sm text-foreground placeholder:text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  {...register('description')}
                 />
+                {errors.description && (
+                  <p className="text-xs text-destructive">{errors.description.message}</p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -142,9 +169,8 @@ export function CreateTaskPage() {
                   <Label htmlFor="task-status">Status Pipeline</Label>
                   <select
                     id="task-status"
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
                     className="flex h-9 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    {...register('status')}
                   >
                     <option value="Todo">Todo</option>
                     <option value="In Progress">In Progress</option>
@@ -157,9 +183,8 @@ export function CreateTaskPage() {
                   <Label htmlFor="task-priority">Priority Level</Label>
                   <select
                     id="task-priority"
-                    value={priority}
-                    onChange={(e) => setPriority(e.target.value)}
                     className="flex h-9 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    {...register('priority')}
                   >
                     <option value="Critical">Critical</option>
                     <option value="High">High</option>
@@ -174,16 +199,22 @@ export function CreateTaskPage() {
                   <Label htmlFor="task-assignee">Assignee</Label>
                   <select
                     id="task-assignee"
-                    value={assigneeId}
-                    onChange={(e) => setAssigneeId(e.target.value)}
                     className="flex h-9 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    {...register('assigneeId')}
                   >
-                    {users.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name} ({u.role.toUpperCase()})
-                      </option>
-                    ))}
+                    {users.length === 0 ? (
+                      <option value="unassigned">Unassigned (Create users in Users tab)</option>
+                    ) : (
+                      users.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name} ({u.role.toUpperCase()})
+                        </option>
+                      ))
+                    )}
                   </select>
+                  {errors.assigneeId && (
+                    <p className="text-xs text-destructive">{errors.assigneeId.message}</p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
@@ -191,9 +222,12 @@ export function CreateTaskPage() {
                   <Input
                     id="task-due"
                     type="date"
-                    value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
+                    aria-invalid={Boolean(errors.dueDate)}
+                    {...register('dueDate')}
                   />
+                  {errors.dueDate && (
+                    <p className="text-xs text-destructive">{errors.dueDate.message}</p>
+                  )}
                 </div>
               </div>
 
@@ -202,9 +236,8 @@ export function CreateTaskPage() {
                 <Input
                   id="task-tags"
                   type="text"
-                  value={tagsInput}
-                  onChange={(e) => setTagsInput(e.target.value)}
                   placeholder="Security, Audit, MERN"
+                  {...register('tagsInput')}
                 />
               </div>
 
@@ -225,7 +258,6 @@ export function CreateTaskPage() {
           </CardContent>
         </Card>
 
-        {/* Live Preview Card */}
         <div className="space-y-4">
           <Card>
             <CardHeader>
@@ -234,34 +266,34 @@ export function CreateTaskPage() {
                 <span>Live Card Preview</span>
               </div>
               <CardTitle className="text-base truncate mt-1">
-                {title || 'Untitled Task'}
+                {previewTitle || 'Untitled Task'}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
               <p className="text-muted-foreground line-clamp-3">
-                {description || 'No description entered yet.'}
+                {previewDescription || 'No description entered yet.'}
               </p>
 
               <div className="flex flex-wrap gap-1.5">
                 <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-semibold text-foreground">
-                  {status}
+                  {previewStatus}
                 </span>
                 <span
                   className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
-                    priority === 'Critical'
+                    previewPriority === 'Critical'
                       ? 'bg-destructive/15 text-destructive'
-                      : priority === 'High'
+                      : previewPriority === 'High'
                         ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                         : 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
                   }`}
                 >
-                  {priority}
+                  {previewPriority}
                 </span>
               </div>
 
               <div className="border-t border-border pt-2 text-[11px] text-muted-foreground space-y-1">
                 <div>Assignee: <strong className="text-foreground">{selectedAssignee?.name}</strong></div>
-                <div>Due Date: <strong className="text-foreground">{dueDate}</strong></div>
+                <div>Due Date: <strong className="text-foreground">{previewDueDate}</strong></div>
               </div>
             </CardContent>
             <CardFooter className="bg-muted/30 text-[11px] text-muted-foreground flex items-center gap-1">

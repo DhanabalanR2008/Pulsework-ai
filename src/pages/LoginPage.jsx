@@ -1,47 +1,55 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { AlertCircle, Eye, EyeOff, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useWorkspace } from '@/context/useWorkspace'
+import { loginSchema } from '@/lib/validations'
 
 export function LoginPage() {
-  const [email, setEmail] = useState('alex.rivera@pulseworks.ai')
-  const [password, setPassword] = useState('Password123!')
   const [showPassword, setShowPassword] = useState(false)
-  const [rememberMe, setRememberMe] = useState(true)
   const [errorMsg, setErrorMsg] = useState('')
 
   const { login, users } = useWorkspace()
   const navigate = useNavigate()
 
-  const handleLogin = (e) => {
-    e.preventDefault()
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: 'alex.rivera@pulseworks.ai',
+      password: 'Password123!',
+      rememberMe: true,
+    },
+  })
+
+  const onSubmit = async (data) => {
     setErrorMsg('')
-
-    if (!email.trim() || !password.trim()) {
-      setErrorMsg('Please enter your email and password.')
-      return
-    }
-
-    const result = login(email, password)
+    const result = await login(data.email, data.password)
     if (result.success) {
       navigate('/dashboard')
+    } else {
+      setErrorMsg(result.message || 'Invalid credentials.')
     }
   }
 
   const fillDemo = (user) => {
-    setEmail(user.email)
-    setPassword(user.password)
+    setValue('email', user.email, { shouldValidate: true })
+    setValue('password', user.password, { shouldValidate: true })
     setErrorMsg('')
   }
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-background text-foreground">
       <div className="w-full max-w-sm space-y-6">
-        {/* Logo */}
         <Link to="/" className="flex items-center justify-center gap-2">
           <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <ShieldCheck className="size-4" />
@@ -49,7 +57,6 @@ export function LoginPage() {
           <span className="font-bold text-lg text-foreground">PulseWorks AI</span>
         </Link>
 
-        {/* Card */}
         <Card className="shadow-md">
           <CardHeader className="text-center pb-4">
             <CardTitle className="text-xl">Sign In</CardTitle>
@@ -64,17 +71,19 @@ export function LoginPage() {
               </div>
             )}
 
-            <form onSubmit={handleLogin} className="space-y-3.5">
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3.5">
               <div className="space-y-1.5">
                 <Label htmlFor="email">Email</Label>
                 <Input
                   id="email"
                   type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@company.com"
+                  aria-invalid={Boolean(errors.email)}
+                  {...register('email')}
                 />
+                {errors.email && (
+                  <p className="text-xs text-destructive">{errors.email.message}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -88,10 +97,9 @@ export function LoginPage() {
                   <Input
                     id="password"
                     type={showPassword ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    aria-invalid={Boolean(errors.password)}
                     className="pr-9"
+                    {...register('password')}
                   />
                   <button
                     type="button"
@@ -102,15 +110,17 @@ export function LoginPage() {
                     {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
                 </div>
+                {errors.password && (
+                  <p className="text-xs text-destructive">{errors.password.message}</p>
+                )}
               </div>
 
               <div className="flex items-center text-xs">
                 <label className="flex items-center gap-2 cursor-pointer text-muted-foreground">
                   <input
                     type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
                     className="rounded border-input text-primary"
+                    {...register('rememberMe')}
                   />
                   Remember me
                 </label>
@@ -121,7 +131,6 @@ export function LoginPage() {
               </Button>
             </form>
 
-            {/* Quick Demo */}
             <div className="pt-2 border-t border-border flex items-center justify-between gap-2 text-xs">
               <span className="text-muted-foreground">Demo:</span>
               <div className="flex gap-2">
@@ -155,7 +164,6 @@ export function LoginPage() {
           </CardFooter>
         </Card>
 
-        {/* Back Link */}
         <div className="text-center">
           <Link to="/" className="text-xs text-muted-foreground hover:text-foreground hover:underline">
             ← Back to Home

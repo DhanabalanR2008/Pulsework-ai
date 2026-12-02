@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { WorkspaceContext } from './WorkspaceContextInstance'
 import { taskApiService } from '../services/taskApiService'
 import { authApiService } from '../services/authApiService'
+import { userApiService } from '../services/userApiService'
 
 const INITIAL_USERS = [
   {
@@ -293,39 +294,61 @@ function getCurrentClockTime() {
 }
 
 export function WorkspaceProvider({ children }) {
-  const [users, setUsers] = useState(INITIAL_USERS)
+  const [users, setUsers] = useState([])
   const [currentUser, setCurrentUser] = useState(INITIAL_USERS[0])
   const [isAuthenticated, setIsAuthenticated] = useState(true)
 
-  const [tasks, setTasks] = useState(INITIAL_TASKS)
+  const [tasks, setTasks] = useState([])
   const [dbStatus, setDbStatus] = useState({ connected: false, host: null, database: null })
+
+  const refreshFromMongoDB = async () => {
+    try {
+      const health = await taskApiService.checkHealth()
+      const connected = health?.mongodb?.state === 'connected'
+      setDbStatus({
+        connected,
+        host: health?.mongodb?.host || null,
+        database: health?.mongodb?.database || null,
+      })
+      if (!connected) {
+        setUsers(INITIAL_USERS)
+        setTasks(INITIAL_TASKS)
+        return
+      }
+
+      const [remoteTasks, remoteUsers] = await Promise.all([
+        taskApiService.getTasks(),
+        userApiService.getAll().catch(() => []),
+      ])
+
+      if (Array.isArray(remoteTasks)) {
+        setTasks(remoteTasks.map((t) => ({ ...t, id: t._id || t.id })))
+      }
+      if (Array.isArray(remoteUsers)) {
+        const mappedUsers = remoteUsers.map((u) => ({
+          ...u,
+          id: u._id || u.id,
+          name: u.fullName || u.name || 'User',
+          avatar: u.avatar || (u.fullName || u.name || 'PW').slice(0, 2).toUpperCase(),
+        }))
+        setUsers(mappedUsers)
+        if (mappedUsers.length > 0) {
+          setCurrentUser((prev) =>
+            mappedUsers.find((u) => u.email === prev?.email) || mappedUsers[0]
+          )
+        }
+      }
+    } catch {
+      setUsers(INITIAL_USERS)
+      setTasks(INITIAL_TASKS)
+    }
+  }
 
   useEffect(() => {
     let active = true
     async function syncWithMongoDB() {
-      try {
-        const health = await taskApiService.checkHealth()
-        if (!active) return
-        const connected = health?.mongodb?.state === 'connected'
-        setDbStatus({
-          connected,
-          host: health?.mongodb?.host || null,
-          database: health?.mongodb?.database || null,
-        })
-        if (!connected) return
-
-        const remoteTasks = await taskApiService.getTasks()
-        if (!active) return
-        if (Array.isArray(remoteTasks) && remoteTasks.length > 0) {
-          setTasks(remoteTasks.map((t) => ({ ...t, id: t._id || t.id })))
-        } else if (Array.isArray(remoteTasks) && remoteTasks.length === 0) {
-          const seeded = await taskApiService.createManyTasks(INITIAL_TASKS)
-          if (active && Array.isArray(seeded)) {
-            setTasks(seeded.map((t) => ({ ...t, id: t._id || t.id })))
-          }
-        }
-      } catch {
-        // Backend offline; keep local state
+      if (active) {
+        await refreshFromMongoDB()
       }
     }
     syncWithMongoDB()
@@ -380,8 +403,34 @@ export function WorkspaceProvider({ children }) {
   }
 
   // Auth methods
-  const login = (email, password) => {
-    authApiService.login(email, password).catch(() => {})
+  const login = async (email, password) => {
+    if (dbStatus.connected) {
+      try {
+        const saved = await authApiService.login(email, password)
+        const mapped = {
+          ...saved,
+          id: saved._id || saved.id,
+          name: saved.fullName || saved.name || email,
+          avatar: saved.avatar || (saved.fullName || email).slice(0, 2).toUpperCase(),
+        }
+        setUsers((prev) =>
+          prev.some((u) => u.id === mapped.id || u.email === mapped.email)
+            ? prev.map((u) => (u.email === mapped.email ? mapped : u))
+            : [mapped, ...prev]
+        )
+        setCurrentUser(mapped)
+        setIsAuthenticated(true)
+        pushAuditLog('USER_LOGIN', mapped.email, 'Success')
+        pushActivity(mapped.name, 'signed in as', (mapped.role || 'member').toUpperCase(), 'security')
+        return { success: true, user: mapped }
+      } catch (err) {
+        return {
+          success: false,
+          message: err.response?.data?.message || err.message || 'Login failed.',
+        }
+      }
+    }
+
     const matched = users.find((u) => u.email.toLowerCase() === email.toLowerCase().trim())
     if (matched) {
       setCurrentUser(matched)
@@ -408,8 +457,30 @@ export function WorkspaceProvider({ children }) {
     return { success: true, user: fallbackUser }
   }
 
-  const register = (data) => {
-    authApiService.register(data).catch(() => {})
+  const register = async (data) => {
+    if (dbStatus.connected) {
+      try {
+        const saved = await authApiService.register(data)
+        const mapped = {
+          ...saved,
+          id: saved._id || saved.id,
+          name: saved.fullName || saved.name || data.fullName,
+          avatar: saved.avatar || (saved.fullName || data.fullName).slice(0, 2).toUpperCase(),
+        }
+        setUsers((prev) => [mapped, ...prev])
+        setCurrentUser(mapped)
+        setIsAuthenticated(true)
+        pushAuditLog('USER_REGISTER', mapped.email, 'Success')
+        pushActivity(mapped.name, 'registered workspace account', (mapped.role || 'member').toUpperCase(), 'security')
+        return { success: true, user: mapped }
+      } catch (err) {
+        return {
+          success: false,
+          message: err.response?.data?.message || err.message || 'Registration failed.',
+        }
+      }
+    }
+
     const initials = data.fullName
       .trim()
       .split(/\s+/)
@@ -451,79 +522,98 @@ export function WorkspaceProvider({ children }) {
   }
 
   // Task methods
-  const addTask = (taskData) => {
-    const newId = createId('TSK')
-    const newTask = {
-      id: newId,
+  const addTask = async (taskData) => {
+    const payload = {
       title: taskData.title,
-      description: taskData.description,
+      description: taskData.description || '',
       status: taskData.status || 'Todo',
       priority: taskData.priority || 'Medium',
       assigneeId: taskData.assigneeId || currentUser.id,
+      assignedTo: users.find((u) => u.id === (taskData.assigneeId || currentUser.id))?.name || currentUser.name,
       dueDate: taskData.dueDate || '2026-12-05',
       tags: taskData.tags || ['Enterprise'],
       aiSummary: null,
+      actor: currentUser.name,
+      role: currentUser.role,
     }
+
+    if (dbStatus.connected) {
+      const saved = await taskApiService.createTask(payload)
+      const created = { ...saved, id: saved._id || saved.id }
+      setTasks((prev) => [created, ...prev])
+      pushActivity(currentUser.name, 'created task', `${created.id}: ${created.title}`, 'task')
+      pushAuditLog('TASK_CREATED', created.id, 'Success')
+      return created
+    }
+
+    const newId = createId('TSK')
+    const newTask = { ...payload, id: newId }
     setTasks((prev) => [newTask, ...prev])
     pushActivity(currentUser.name, 'created task', `${newId}: ${newTask.title}`, 'task')
     pushAuditLog('TASK_CREATED', newId, 'Success')
-    taskApiService
-      .createTask({
-        ...newTask,
-        assignedTo: users.find((u) => u.id === newTask.assigneeId)?.name || currentUser.name,
-        actor: currentUser.name,
-        role: currentUser.role,
-      })
-      .then((saved) => {
-        if (saved?._id) {
-          setTasks((prev) =>
-            prev.map((t) => (t.id === newId ? { ...saved, id: saved._id } : t))
-          )
-        }
-      })
-      .catch(() => {})
     return newTask
   }
 
-  const addMultipleTasks = (tasksList) => {
-    const createdTasks = tasksList.map((item) => ({
-      id: createId('TSK'),
+  const addMultipleTasks = async (tasksList) => {
+    const payloadList = tasksList.map((item) => ({
       title: item.title,
       description: item.description || `Imported via Axios Mock API.`,
       status: item.status || 'Todo',
       priority: item.priority || 'Medium',
       assigneeId: currentUser.id,
+      assignedTo: currentUser.name,
       dueDate: '2026-12-05',
       tags: item.tags || ['MockAPI', 'Axios'],
       aiSummary: null,
     }))
+    if (dbStatus.connected) {
+      const savedList = await taskApiService.createManyTasks(payloadList)
+      const created = (Array.isArray(savedList) ? savedList : []).map((t) => ({
+        ...t,
+        id: t._id || t.id,
+      }))
+      setTasks((prev) => [...created, ...prev])
+      pushActivity(currentUser.name, 'synced external tasks', `${created.length} tasks`, 'task')
+      pushAuditLog('TASKS_SYNCED', `${created.length} from Mock API`, 'Success')
+      return created
+    }
+    const createdTasks = payloadList.map((item) => ({ ...item, id: createId('TSK') }))
     setTasks((prev) => [...createdTasks, ...prev])
     pushActivity(currentUser.name, 'synced external tasks', `${createdTasks.length} tasks`, 'task')
     pushAuditLog('TASKS_SYNCED', `${createdTasks.length} from Mock API`, 'Success')
-    taskApiService.createManyTasks(createdTasks).catch(() => {})
     return createdTasks
   }
 
-  const deleteTask = (taskId) => {
+  const deleteTask = async (taskId) => {
     if (!isAdmin) {
       pushAuditLog('DELETE_TASK_ATTEMPT', taskId, 'Denied')
       return false
     }
     const task = tasks.find((t) => t.id === taskId)
+    if (dbStatus.connected) {
+      await taskApiService.deleteTask(taskId)
+    }
     setTasks((prev) => prev.filter((t) => t.id !== taskId))
     pushActivity(currentUser.name, 'deleted task', `${taskId}: ${task?.title || ''}`, 'security')
     pushAuditLog('TASK_DELETED', taskId, 'Success')
-    taskApiService.deleteTask(taskId).catch(() => {})
     return true
   }
 
-  const updateTask = (taskId, updates) => {
+  const updateTask = async (taskId, updates) => {
+    if (dbStatus.connected) {
+      const updated = await taskApiService.updateTask(taskId, updates)
+      const mapped = { ...updated, id: updated._id || updated.id }
+      setTasks((prev) => prev.map((t) => (t.id === taskId ? mapped : t)))
+      pushActivity(currentUser.name, 'updated task', taskId, 'task')
+      pushAuditLog('TASK_UPDATED', taskId, 'Success')
+      return mapped
+    }
     setTasks((prev) =>
       prev.map((t) => (t.id === taskId ? { ...t, ...updates } : t))
     )
     pushActivity(currentUser.name, 'updated task', taskId, 'task')
     pushAuditLog('TASK_UPDATED', taskId, 'Success')
-    taskApiService.updateTask(taskId, updates).catch(() => {})
+    return null
   }
 
   const generateTaskAISummary = (task) => {
@@ -718,6 +808,7 @@ export function WorkspaceProvider({ children }) {
     switchUser,
     tasks,
     dbStatus,
+    refreshFromMongoDB,
     addTask,
     addMultipleTasks,
     updateTask,

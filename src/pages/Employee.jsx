@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import api from '../config/api'
+import { simpleEmployeeSchema } from '@/lib/validations'
 
 function Employee() {
   const [employees, setEmployees] = useState([])
@@ -11,7 +13,13 @@ function Employee() {
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm()
+  } = useForm({
+    resolver: zodResolver(simpleEmployeeSchema),
+    defaultValues: {
+      name: '',
+      email: '',
+    },
+  })
 
   const fetchEmployees = async () => {
     try {
@@ -85,16 +93,16 @@ function Employee() {
 
       <form
         onSubmit={handleSubmit(editId ? updateEmployee : addEmployee)}
+        noValidate
         className="flex flex-wrap items-start gap-3 rounded-lg border border-border bg-card p-4"
       >
         <div className="flex-1 min-w-48 space-y-1">
           <input
             type="text"
             placeholder="Enter Employee Name"
+            aria-invalid={Boolean(errors.name)}
             className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-            {...register('name', {
-              required: 'Employee name is required',
-            })}
+            {...register('name')}
           />
           {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
         </div>
@@ -103,10 +111,9 @@ function Employee() {
           <input
             type="email"
             placeholder="Enter Employee Email"
+            aria-invalid={Boolean(errors.email)}
             className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-            {...register('email', {
-              required: 'Employee email is required',
-            })}
+            {...register('email')}
           />
           {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
         </div>

@@ -1,22 +1,38 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { AlertCircle, Edit2, Plus, RefreshCw, Shield, Trash2, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { userApiService } from '@/services/userApiService'
+import { useWorkspace } from '@/context/useWorkspace'
+import { getUserSchema } from '@/lib/validations'
 
 export function UsersPage() {
+  const { refreshFromMongoDB } = useWorkspace()
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-
   const [editingId, setEditingId] = useState(null)
-  const [fullName, setFullName] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [role, setRole] = useState('member')
-  const [submitting, setSubmitting] = useState(false)
+
+  const schema = useMemo(() => getUserSchema(Boolean(editingId)), [editingId])
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      fullName: '',
+      email: '',
+      password: '',
+      role: 'member',
+    },
+  })
 
   const loadUsers = async () => {
     setLoading(true)
@@ -38,27 +54,22 @@ export function UsersPage() {
 
   const resetForm = () => {
     setEditingId(null)
-    setFullName('')
-    setEmail('')
-    setPassword('')
-    setRole('member')
+    reset({
+      fullName: '',
+      email: '',
+      password: '',
+      role: 'member',
+    })
   }
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (!fullName.trim() || !email.trim()) return
-    if (!editingId && password.length < 6) {
-      setError('Password must be at least 6 characters.')
-      return
-    }
-    setSubmitting(true)
+  const onSubmit = async (data) => {
     setError(null)
     try {
       const payload = {
-        fullName: fullName.trim(),
-        email: email.trim(),
-        role,
-        ...(password.trim() ? { password: password.trim() } : {}),
+        fullName: data.fullName,
+        email: data.email,
+        role: data.role,
+        ...(data.password.trim() ? { password: data.password.trim() } : {}),
       }
       if (editingId) {
         await userApiService.update(editingId, payload)
@@ -67,19 +78,20 @@ export function UsersPage() {
       }
       resetForm()
       await loadUsers()
+      refreshFromMongoDB()
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Failed to save user')
-    } finally {
-      setSubmitting(false)
     }
   }
 
   const handleEdit = (u) => {
     setEditingId(u._id)
-    setFullName(u.fullName || u.name || '')
-    setEmail(u.email || '')
-    setPassword('')
-    setRole(u.role || 'member')
+    reset({
+      fullName: u.fullName || u.name || '',
+      email: u.email || '',
+      password: '',
+      role: u.role || 'member',
+    })
   }
 
   const handleDelete = async (id) => {
@@ -87,6 +99,7 @@ export function UsersPage() {
     try {
       await userApiService.remove(id)
       setUsers((prev) => prev.filter((u) => u._id !== id))
+      refreshFromMongoDB()
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Failed to delete user')
     }
@@ -123,14 +136,31 @@ export function UsersPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3">
               <div className="space-y-1.5">
                 <Label htmlFor="user-name">Full Name</Label>
-                <Input id="user-name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Alex Rivera" required />
+                <Input
+                  id="user-name"
+                  placeholder="Alex Rivera"
+                  aria-invalid={Boolean(errors.fullName)}
+                  {...register('fullName')}
+                />
+                {errors.fullName && (
+                  <p className="text-xs text-destructive">{errors.fullName.message}</p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="user-email">Email</Label>
-                <Input id="user-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="alex@pulseworks.ai" required />
+                <Input
+                  id="user-email"
+                  type="email"
+                  placeholder="alex@pulseworks.ai"
+                  aria-invalid={Boolean(errors.email)}
+                  {...register('email')}
+                />
+                {errors.email && (
+                  <p className="text-xs text-destructive">{errors.email.message}</p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="user-password">
@@ -139,19 +169,20 @@ export function UsersPage() {
                 <Input
                   id="user-password"
                   type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
                   placeholder="Min 6 characters"
-                  required={!editingId}
+                  aria-invalid={Boolean(errors.password)}
+                  {...register('password')}
                 />
+                {errors.password && (
+                  <p className="text-xs text-destructive">{errors.password.message}</p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="user-role">Role</Label>
                 <select
                   id="user-role"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
                   className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none"
+                  {...register('role')}
                 >
                   <option value="member">Member</option>
                   <option value="admin">Admin</option>
@@ -159,7 +190,7 @@ export function UsersPage() {
                 </select>
               </div>
               <div className="flex items-center gap-2 pt-2">
-                <Button type="submit" disabled={submitting} className="flex-1 gap-1.5">
+                <Button type="submit" disabled={isSubmitting} className="flex-1 gap-1.5">
                   <Plus className="size-4" />
                   {editingId ? 'Update User' : 'Create User'}
                 </Button>

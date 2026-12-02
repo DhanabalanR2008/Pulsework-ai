@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import {
   AlertCircle,
   ArrowRight,
@@ -25,6 +27,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useWorkspace } from '@/context/useWorkspace'
 import { mockApiService } from '@/services/mockApiService'
+import { mockPostSchema } from '@/lib/validations'
 
 export function MockApiPage() {
   const { addTask, addMultipleTasks } = useWorkspace()
@@ -39,10 +42,20 @@ export function MockApiPage() {
   const [responseMeta, setResponseMeta] = useState(null)
   const [apiData, setApiData] = useState([])
 
-  // POST form state
-  const [postTitle, setPostTitle] = useState('')
-  const [postStatus, setPostStatus] = useState(false)
+  // POST form state (React Hook Form + Zod)
   const [postSuccessData, setPostSuccessData] = useState(null)
+  const {
+    register: registerPost,
+    handleSubmit: handlePostFormSubmit,
+    reset: resetPostForm,
+    formState: { errors: postErrors },
+  } = useForm({
+    resolver: zodResolver(mockPostSchema),
+    defaultValues: {
+      title: '',
+      completed: false,
+    },
+  })
 
   // Import notification
   const [importedCount, setImportedCount] = useState(0)
@@ -98,18 +111,15 @@ export function MockApiPage() {
   }, [activeTab, limit, fetchData])
 
   // Handle POST submit
-  const handlePostSubmit = async (e) => {
-    e.preventDefault()
-    if (!postTitle.trim()) return
-
+  const handlePostSubmit = async (data) => {
     setLoading(true)
     setError(null)
     setPostSuccessData(null)
 
     try {
       const res = await mockApiService.createMockTask({
-        title: postTitle.trim(),
-        completed: postStatus,
+        title: data.title,
+        completed: data.completed,
         userId: 1,
       })
 
@@ -120,7 +130,7 @@ export function MockApiPage() {
         duration: res.duration,
         endpoint: res.endpoint,
       })
-      setPostTitle('')
+      resetPostForm()
     } catch (err) {
       setError({
         message: err.message || 'Failed to submit POST request',
@@ -399,25 +409,26 @@ export function MockApiPage() {
                 </div>
               )}
 
-              <form onSubmit={handlePostSubmit} className="space-y-3.5">
+              <form onSubmit={handlePostFormSubmit(handlePostSubmit)} noValidate className="space-y-3.5">
                 <div className="space-y-1.5">
                   <Label htmlFor="post-title">Task Title</Label>
                   <Input
                     id="post-title"
-                    required
-                    value={postTitle}
-                    onChange={(e) => setPostTitle(e.target.value)}
                     placeholder="e.g. Conduct Penetration Testing on MERN API"
+                    aria-invalid={Boolean(postErrors.title)}
+                    {...registerPost('title')}
                   />
+                  {postErrors.title && (
+                    <p className="text-xs text-destructive">{postErrors.title.message}</p>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2 text-xs">
                   <input
                     type="checkbox"
                     id="post-completed"
-                    checked={postStatus}
-                    onChange={(e) => setPostStatus(e.target.checked)}
                     className="rounded border-input text-primary"
+                    {...registerPost('completed')}
                   />
                   <Label htmlFor="post-completed" className="cursor-pointer">
                     Mark as completed deliverable

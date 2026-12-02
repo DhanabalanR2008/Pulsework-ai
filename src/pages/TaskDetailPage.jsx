@@ -1,11 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft, Bot, Save, Sparkles, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useWorkspace } from '@/context/useWorkspace'
+import { taskSchema } from '@/lib/validations'
 
 export function TaskDetailPage() {
   const { id } = useParams()
@@ -13,15 +16,39 @@ export function TaskDetailPage() {
   const { tasks, users, isAdmin, updateTask, deleteTask, summarizeTask } = useWorkspace()
 
   const task = tasks.find((t) => t.id === id)
-
-  const [title, setTitle] = useState(task?.title || '')
-  const [description, setDescription] = useState(task?.description || '')
-  const [status, setStatus] = useState(task?.status || 'Todo')
-  const [priority, setPriority] = useState(task?.priority || 'Medium')
-  const [assigneeId, setAssigneeId] = useState(task?.assigneeId || 'u-1')
-  const [dueDate, setDueDate] = useState(task?.dueDate || '2026-12-05')
-  const [tagsInput, setTagsInput] = useState((task?.tags || []).join(', '))
   const [savedNotice, setSavedNotice] = useState(false)
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(taskSchema),
+    defaultValues: {
+      title: task?.title || '',
+      description: task?.description || '',
+      status: task?.status || 'Todo',
+      priority: task?.priority || 'Medium',
+      assigneeId: task?.assigneeId || 'u-1',
+      dueDate: task?.dueDate || '2026-12-05',
+      tagsInput: (task?.tags || []).join(', '),
+    },
+  })
+
+  useEffect(() => {
+    if (task) {
+      reset({
+        title: task.title || '',
+        description: task.description || '',
+        status: task.status || 'Todo',
+        priority: task.priority || 'Medium',
+        assigneeId: task.assigneeId || 'u-1',
+        dueDate: task.dueDate || '2026-12-05',
+        tagsInput: (task.tags || []).join(', '),
+      })
+    }
+  }, [task, reset])
 
   if (!task) {
     return (
@@ -38,30 +65,28 @@ export function TaskDetailPage() {
     )
   }
 
-  const handleSave = (e) => {
-    e.preventDefault()
-    if (!title.trim()) return
-    const tags = tagsInput
+  const onSubmit = async (data) => {
+    const tags = (data.tagsInput || '')
       .split(',')
       .map((tag) => tag.trim())
       .filter(Boolean)
 
-    updateTask(task.id, {
-      title: title.trim(),
-      description: description.trim(),
-      status,
-      priority,
-      assigneeId,
-      dueDate,
+    await updateTask(task.id, {
+      title: data.title,
+      description: data.description,
+      status: data.status,
+      priority: data.priority,
+      assigneeId: data.assigneeId,
+      dueDate: data.dueDate,
       tags,
     })
     setSavedNotice(true)
     setTimeout(() => setSavedNotice(false), 2500)
   }
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!isAdmin) return
-    deleteTask(task.id)
+    await deleteTask(task.id)
     navigate('/tasks')
   }
 
@@ -77,7 +102,7 @@ export function TaskDetailPage() {
           </Link>
           <div>
             <p className="font-mono text-xs font-semibold text-primary">{task.id}</p>
-            <h1 className="text-xl font-bold tracking-tight text-foreground">Task Details & Edit</h1>
+            <h1 className="text-xl font-bold tracking-tight text-foreground">Task Details &amp; Edit</h1>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -112,10 +137,17 @@ export function TaskDetailPage() {
           <CardDescription>Changes update workspace state and sync with backend APIs.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSave} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="edit-title">Title</Label>
-              <Input id="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} required />
+              <Input
+                id="edit-title"
+                aria-invalid={Boolean(errors.title)}
+                {...register('title')}
+              />
+              {errors.title && (
+                <p className="text-xs text-destructive">{errors.title.message}</p>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -123,9 +155,8 @@ export function TaskDetailPage() {
               <textarea
                 id="edit-description"
                 rows={4}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
                 className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                {...register('description')}
               />
             </div>
 
@@ -134,9 +165,8 @@ export function TaskDetailPage() {
                 <Label htmlFor="edit-status">Status</Label>
                 <select
                   id="edit-status"
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value)}
                   className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none"
+                  {...register('status')}
                 >
                   <option value="Pending">Pending</option>
                   <option value="Todo">Todo</option>
@@ -150,9 +180,8 @@ export function TaskDetailPage() {
                 <Label htmlFor="edit-priority">Priority</Label>
                 <select
                   id="edit-priority"
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value)}
                   className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none"
+                  {...register('priority')}
                 >
                   <option value="Low">Low</option>
                   <option value="Medium">Medium</option>
@@ -165,27 +194,38 @@ export function TaskDetailPage() {
                 <Label htmlFor="edit-assignee">Assignee</Label>
                 <select
                   id="edit-assignee"
-                  value={assigneeId}
-                  onChange={(e) => setAssigneeId(e.target.value)}
                   className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none"
+                  {...register('assigneeId')}
                 >
-                  {users.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name}
-                    </option>
-                  ))}
+                  {users.length === 0 ? (
+                    <option value="unassigned">Unassigned</option>
+                  ) : (
+                    users.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="edit-due">Due Date</Label>
-                <Input id="edit-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                <Input
+                  id="edit-due"
+                  type="date"
+                  aria-invalid={Boolean(errors.dueDate)}
+                  {...register('dueDate')}
+                />
+                {errors.dueDate && (
+                  <p className="text-xs text-destructive">{errors.dueDate.message}</p>
+                )}
               </div>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="edit-tags">Tags (comma separated)</Label>
-              <Input id="edit-tags" value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} />
+              <Input id="edit-tags" {...register('tagsInput')} />
             </div>
 
             <div className="flex items-center justify-between pt-2">

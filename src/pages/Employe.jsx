@@ -1,11 +1,25 @@
 import axios from 'axios'
 import { useEffect, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { simpleEmployeeSchema } from '@/lib/validations'
 
 function Employe() {
   const [users, setUsers] = useState([])
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
   const [editingId, setEditingId] = useState(null)
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(simpleEmployeeSchema),
+    defaultValues: {
+      name: '',
+      email: '',
+    },
+  })
 
   useEffect(() => {
     axios
@@ -14,50 +28,41 @@ function Employe() {
       .catch((err) => console.log(err))
   }, [])
 
-  function addEmploye(event) {
-    event.preventDefault()
-    if (!name.trim() || !email.trim()) return
-
-    setUsers((currentUsers) => [
-      ...currentUsers,
-      {
-        id: currentUsers.reduce((maxId, user) => Math.max(maxId, user.id), 0) + 1,
-        name: name.trim(),
-        email: email.trim(),
-      },
-    ])
-    setName('')
-    setEmail('')
+  function onSubmit(data) {
+    if (editingId) {
+      setUsers((currentUsers) =>
+        currentUsers.map((user) =>
+          user.id === editingId
+            ? { ...user, name: data.name, email: data.email }
+            : user
+        )
+      )
+      cancelEdit()
+    } else {
+      setUsers((currentUsers) => [
+        ...currentUsers,
+        {
+          id: currentUsers.reduce((maxId, user) => Math.max(maxId, user.id), 0) + 1,
+          name: data.name,
+          email: data.email,
+        },
+      ])
+      reset({ name: '', email: '' })
+    }
   }
 
   function deleteEmploye(id) {
     setUsers((currentUsers) => currentUsers.filter((user) => user.id !== id))
   }
 
-  function updateEmploye(event) {
-    event.preventDefault()
-    if (!name.trim() || !email.trim()) return
-
-    setUsers((currentUsers) =>
-      currentUsers.map((user) =>
-        user.id === editingId
-          ? { ...user, name: name.trim(), email: email.trim() }
-          : user
-      )
-    )
-    cancelEdit()
-  }
-
   function startEdit(user) {
     setEditingId(user.id)
-    setName(user.name)
-    setEmail(user.email)
+    reset({ name: user.name, email: user.email })
   }
 
   function cancelEdit() {
     setEditingId(null)
-    setName('')
-    setEmail('')
+    reset({ name: '', email: '' })
   }
 
   return (
@@ -65,23 +70,30 @@ function Employe() {
       <h1 className="text-2xl font-bold text-foreground">List of Employees</h1>
 
       <form
-        onSubmit={editingId ? updateEmploye : addEmploye}
-        className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-4"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        className="flex flex-wrap items-start gap-2 rounded-lg border border-border bg-card p-4"
       >
-        <input
-          type="text"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Name"
-          className="h-9 flex-1 min-w-40 rounded-md border border-input bg-background px-3 text-sm"
-        />
-        <input
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          placeholder="Email"
-          className="h-9 flex-1 min-w-40 rounded-md border border-input bg-background px-3 text-sm"
-        />
+        <div className="flex-1 min-w-40 space-y-1">
+          <input
+            type="text"
+            placeholder="Name"
+            aria-invalid={Boolean(errors.name)}
+            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+            {...register('name')}
+          />
+          {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+        </div>
+        <div className="flex-1 min-w-40 space-y-1">
+          <input
+            type="email"
+            placeholder="Email"
+            aria-invalid={Boolean(errors.email)}
+            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+            {...register('email')}
+          />
+          {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
+        </div>
         <button
           type="submit"
           className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"

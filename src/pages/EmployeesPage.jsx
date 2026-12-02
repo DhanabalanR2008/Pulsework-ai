@@ -1,22 +1,34 @@
 import { useEffect, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { AlertCircle, Edit2, Plus, RefreshCw, Trash2, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { employeeApiService } from '@/services/employeeApiService'
+import { employeeDirectorySchema } from '@/lib/validations'
 
 export function EmployeesPage() {
   const [employees, setEmployees] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-
   const [editingId, setEditingId] = useState(null)
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [role, setRole] = useState('')
-  const [department, setDepartment] = useState('Engineering')
-  const [submitting, setSubmitting] = useState(false)
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(employeeDirectorySchema),
+    defaultValues: {
+      name: '',
+      email: '',
+      role: '',
+      department: 'Engineering',
+    },
+  })
 
   const loadEmployees = async () => {
     setLoading(true)
@@ -38,44 +50,37 @@ export function EmployeesPage() {
 
   const resetForm = () => {
     setEditingId(null)
-    setName('')
-    setEmail('')
-    setRole('')
-    setDepartment('Engineering')
+    reset({
+      name: '',
+      email: '',
+      role: '',
+      department: 'Engineering',
+    })
   }
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (!name.trim() || !email.trim() || !role.trim()) return
-    setSubmitting(true)
+  const onSubmit = async (data) => {
     setError(null)
     try {
-      const payload = {
-        name: name.trim(),
-        email: email.trim(),
-        role: role.trim(),
-        department: department.trim() || 'Engineering',
-      }
       if (editingId) {
-        await employeeApiService.update(editingId, payload)
+        await employeeApiService.update(editingId, data)
       } else {
-        await employeeApiService.create(payload)
+        await employeeApiService.create(data)
       }
       resetForm()
       await loadEmployees()
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Failed to save employee')
-    } finally {
-      setSubmitting(false)
     }
   }
 
   const handleEdit = (emp) => {
     setEditingId(emp._id || emp.id)
-    setName(emp.name)
-    setEmail(emp.email)
-    setRole(emp.role || 'Team Member')
-    setDepartment(emp.department || 'Engineering')
+    reset({
+      name: emp.name || '',
+      email: emp.email || '',
+      role: emp.role || 'Team Member',
+      department: emp.department || 'Engineering',
+    })
   }
 
   const handleDelete = async (id) => {
@@ -119,25 +124,58 @@ export function EmployeesPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3">
               <div className="space-y-1.5">
                 <Label htmlFor="emp-name">Full Name</Label>
-                <Input id="emp-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Alex Rivera" required />
+                <Input
+                  id="emp-name"
+                  placeholder="Alex Rivera"
+                  aria-invalid={Boolean(errors.name)}
+                  {...register('name')}
+                />
+                {errors.name && (
+                  <p className="text-xs text-destructive">{errors.name.message}</p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="emp-email">Email</Label>
-                <Input id="emp-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="alex@pulseworks.ai" required />
+                <Input
+                  id="emp-email"
+                  type="email"
+                  placeholder="alex@pulseworks.ai"
+                  aria-invalid={Boolean(errors.email)}
+                  {...register('email')}
+                />
+                {errors.email && (
+                  <p className="text-xs text-destructive">{errors.email.message}</p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="emp-role">Role</Label>
-                <Input id="emp-role" value={role} onChange={(e) => setRole(e.target.value)} placeholder="Senior Backend Engineer" required />
+                <Input
+                  id="emp-role"
+                  placeholder="Senior Backend Engineer"
+                  aria-invalid={Boolean(errors.role)}
+                  {...register('role')}
+                />
+                {errors.role && (
+                  <p className="text-xs text-destructive">{errors.role.message}</p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="emp-dept">Department</Label>
-                <Input id="emp-dept" value={department} onChange={(e) => setDepartment(e.target.value)} placeholder="Engineering" />
+                <Input
+                  id="emp-dept"
+                  placeholder="Engineering"
+                  aria-invalid={Boolean(errors.department)}
+                  {...register('department')}
+                />
+                {errors.department && (
+                  <p className="text-xs text-destructive">{errors.department.message}</p>
+                )}
               </div>
               <div className="flex items-center gap-2 pt-2">
-                <Button type="submit" disabled={submitting} className="flex-1 gap-1.5">
+                <Button type="submit" disabled={isSubmitting} className="flex-1 gap-1.5">
                   <Plus className="size-4" />
                   {editingId ? 'Update' : 'Add Employee'}
                 </Button>
@@ -173,25 +211,25 @@ export function EmployeesPage() {
                 {employees.map((emp) => {
                   const empId = emp._id || emp.id
                   return (
-                  <tr key={empId} className="hover:bg-muted/20">
-                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{String(empId).slice(-6)}</td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-foreground">{emp.name}</p>
-                      <p className="text-xs text-muted-foreground">{emp.email}</p>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-foreground">{emp.role}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">{emp.department}</td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <Button variant="ghost" size="icon-xs" onClick={() => handleEdit(emp)} title="Edit">
-                          <Edit2 className="size-3.5 text-primary" />
-                        </Button>
-                        <Button variant="ghost" size="icon-xs" onClick={() => handleDelete(empId)} title="Delete" className="text-destructive">
-                          <Trash2 className="size-3.5" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
+                    <tr key={empId} className="hover:bg-muted/20">
+                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{String(empId).slice(-6)}</td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-foreground">{emp.name}</p>
+                        <p className="text-xs text-muted-foreground">{emp.email}</p>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-foreground">{emp.role}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{emp.department}</td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <Button variant="ghost" size="icon-xs" onClick={() => handleEdit(emp)} title="Edit">
+                            <Edit2 className="size-3.5 text-primary" />
+                          </Button>
+                          <Button variant="ghost" size="icon-xs" onClick={() => handleDelete(empId)} title="Delete" className="text-destructive">
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
                   )
                 })}
                 {!loading && employees.length === 0 && (

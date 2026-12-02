@@ -1,0 +1,30 @@
+import axios from 'axios'
+
+const fileClient = axios.create({
+  baseURL: '/api/files',
+  timeout: 30000,
+})
+
+export const fileApiService = {
+  async getAll() {
+    const res = await fileClient.get('/')
+    return res.data
+  },
+  async upload(file, uploadedBy, role) {
+    const formData = new FormData()
+    formData.append('file', file)
+    if (uploadedBy) formData.append('uploadedBy', uploadedBy)
+    if (role) formData.append('role', role)
+
+    const res = await fileClient.post('/', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    })
+    return res.data
+  },
+  async remove(id) {
+    const res = await fileClient.delete(`/${id}`)
+    return res.data
+  },
+}

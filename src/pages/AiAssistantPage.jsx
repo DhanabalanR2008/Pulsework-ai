@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { Bot, FileText, Search, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,18 +11,25 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useWorkspace } from '@/context/useWorkspace'
+import { aiQuestionSchema } from '@/lib/validations'
 
 export function AiAssistantPage() {
   const { documents, selectedDoc, setSelectedDocId, docQaHistory, askDocumentQuestion } =
     useWorkspace()
 
-  const [question, setQuestion] = useState('')
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(aiQuestionSchema),
+    defaultValues: { question: '' },
+  })
 
-  const handleAsk = (e) => {
-    e.preventDefault()
-    if (!question.trim()) return
-    askDocumentQuestion(question)
-    setQuestion('')
+  const onSubmit = (data) => {
+    askDocumentQuestion(data.question)
+    reset()
   }
 
   return (
@@ -36,7 +44,6 @@ export function AiAssistantPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Document Selector */}
         <Card className="lg:col-span-1">
           <CardHeader>
             <div className="flex items-center gap-2">
@@ -80,7 +87,6 @@ export function AiAssistantPage() {
           </CardContent>
         </Card>
 
-        {/* Q&A Interface */}
         <Card className="lg:col-span-2 flex flex-col">
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -95,20 +101,25 @@ export function AiAssistantPage() {
           </CardHeader>
 
           <CardContent className="flex-1 flex flex-col gap-4">
-            <form onSubmit={handleAsk} className="flex gap-2">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  placeholder="Ask a question about roles, encryption, token expiration, audit logs..."
-                  className="pl-8 text-sm"
-                />
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-1">
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    placeholder="Ask a question about roles, encryption, token expiration, audit logs..."
+                    aria-invalid={Boolean(errors.question)}
+                    className="pl-8 text-sm"
+                    {...register('question')}
+                  />
+                </div>
+                <Button type="submit" className="gap-1.5">
+                  <Bot className="size-4" />
+                  Ask AI
+                </Button>
               </div>
-              <Button type="submit" className="gap-1.5">
-                <Bot className="size-4" />
-                Ask AI
-              </Button>
+              {errors.question && (
+                <p className="text-xs text-destructive">{errors.question.message}</p>
+              )}
             </form>
 
             <div className="space-y-3 max-h-96 overflow-y-auto pr-1">

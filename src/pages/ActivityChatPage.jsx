@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { Activity, MessageSquare, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,16 +11,24 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useWorkspace } from '@/context/useWorkspace'
+import { chatMessageSchema } from '@/lib/validations'
 
 export function ActivityChatPage() {
   const { messages, activeChannel, setActiveChannel, sendMessage, activities } = useWorkspace()
-  const [chatInput, setChatInput] = useState('')
 
-  const handleSend = (e) => {
-    e.preventDefault()
-    if (!chatInput.trim()) return
-    sendMessage(chatInput)
-    setChatInput('')
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(chatMessageSchema),
+    defaultValues: { message: '' },
+  })
+
+  const onSubmit = (data) => {
+    sendMessage(data.message)
+    reset()
   }
 
   const channelMessages = messages.filter((m) => m.channel === activeChannel)
@@ -36,7 +45,6 @@ export function ActivityChatPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Workspace Chat Card */}
         <Card className="lg:col-span-2 flex flex-col">
           <CardHeader className="border-b border-border pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -82,22 +90,26 @@ export function ActivityChatPage() {
               )}
             </div>
 
-            <form onSubmit={handleSend} className="flex gap-2">
-              <Input
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder={`Message #${activeChannel}...`}
-                className="h-9 text-sm"
-              />
-              <Button type="submit" size="sm" className="gap-1.5">
-                <Send className="size-3.5" />
-                Send
-              </Button>
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-1">
+              <div className="flex gap-2">
+                <Input
+                  placeholder={`Message #${activeChannel}...`}
+                  aria-invalid={Boolean(errors.message)}
+                  className="h-9 text-sm"
+                  {...register('message')}
+                />
+                <Button type="submit" size="sm" className="gap-1.5">
+                  <Send className="size-3.5" />
+                  Send
+                </Button>
+              </div>
+              {errors.message && (
+                <p className="text-xs text-destructive">{errors.message.message}</p>
+              )}
             </form>
           </CardContent>
         </Card>
 
-        {/* Live Activity Stream */}
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
