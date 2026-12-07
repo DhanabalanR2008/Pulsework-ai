@@ -1,12 +1,15 @@
 import axios from 'axios'
+import { attachAuthInterceptor } from '@/lib/authToken'
 
-const userClient = axios.create({
-  baseURL: '/api/users',
-  timeout: 8000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-})
+const userClient = attachAuthInterceptor(
+  axios.create({
+    baseURL: '/api/users',
+    timeout: 8000,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  })
+)
 
 export const userApiService = {
   async getAll() {

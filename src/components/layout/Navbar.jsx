@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { LogIn, LogOut, Menu, ShieldCheck, UserPlus, X } from 'lucide-react'
+import { LogIn, Menu, ShieldCheck, UserPlus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { useWorkspace } from '@/context/useWorkspace'
 
 export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const { currentUser, isAuthenticated, logout } = useWorkspace()
   const navigate = useNavigate()
 
   return (
@@ -42,12 +40,6 @@ export function Navbar() {
             Overview
           </Link>
           <a
-            href="#objectives"
-            className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-          >
-            Objectives
-          </a>
-          <a
             href="#features"
             className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
           >
@@ -57,59 +49,24 @@ export function Navbar() {
 
         {/* Action Controls */}
         <div className="hidden sm:flex items-center gap-2">
-          {isAuthenticated && currentUser ? (
-            <div className="flex items-center gap-2">
-              <Link
-                to="/dashboard"
-                className="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1 text-xs hover:border-primary/50 transition-colors"
-              >
-                <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="font-medium text-foreground">{currentUser.name}</span>
-                <span
-                  className={`rounded px-1.5 py-0.2 text-[10px] font-bold uppercase ${
-                    currentUser.role === 'admin'
-                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
-                  }`}
-                >
-                  {currentUser.role}
-                </span>
-              </Link>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  logout()
-                  navigate('/login')
-                }}
-                className="gap-1.5 text-xs text-destructive hover:text-destructive"
-              >
-                <LogOut className="size-3.5" />
-                Sign Out
-              </Button>
-            </div>
-          ) : (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => navigate('/login')}
-                className="gap-1.5"
-              >
-                <LogIn className="size-3.5" />
-                Log In
-              </Button>
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => navigate('/register')}
-                className="gap-1.5"
-              >
-                <UserPlus className="size-3.5" />
-                Register
-              </Button>
-            </>
-          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate('/login')}
+            className="gap-1.5"
+          >
+            <LogIn className="size-3.5" />
+            Log In
+          </Button>
+          <Button
+            variant="default"
+            size="sm"
+            onClick={() => navigate('/register')}
+            className="gap-1.5"
+          >
+            <UserPlus className="size-3.5" />
+            Register
+          </Button>
         </div>
 
         {/* Mobile menu toggle */}

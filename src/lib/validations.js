@@ -6,13 +6,21 @@ export const loginSchema = z.object({
   rememberMe: z.boolean().default(true),
 })
 
+const strongPasswordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters.')
+  .regex(/[A-Z]/, 'Password must contain at least 1 uppercase letter.')
+  .regex(/[a-z]/, 'Password must contain at least 1 lowercase letter.')
+  .regex(/[0-9]/, 'Password must contain at least 1 number.')
+  .regex(/[^A-Za-z0-9]/, 'Password must contain at least 1 special character.')
+
 export const registerSchema = z
   .object({
     fullName: z.string().trim().min(2, 'Full name must be at least 2 characters.'),
     orgName: z.string().trim().min(2, 'Organization name must be at least 2 characters.'),
     email: z.string().trim().min(1, 'Work email is required.').email('Enter a valid email address.'),
-    role: z.enum(['member', 'admin']),
-    password: z.string().min(8, 'Password must be at least 8 characters.'),
+    role: z.enum(['employee', 'admin']),
+    password: strongPasswordSchema,
     confirmPassword: z.string().min(1, 'Please confirm your password.'),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -28,6 +36,13 @@ export const taskSchema = z.object({
   assigneeId: z.string().optional().default('unassigned'),
   dueDate: z.string().min(1, 'Due date is required.'),
   tagsInput: z.string().optional().default(''),
+  attachment: z
+    .custom((val) => val === undefined || val === null || val instanceof FileList)
+    .refine(
+      (val) => !(val instanceof FileList) || !val[0] || val[0].size <= 15 * 1024 * 1024,
+      'Attachment must be 15 MB or less.'
+    )
+    .optional(),
 })
 
 export const employeeDirectorySchema = z.object({
@@ -53,7 +68,7 @@ export function getUserSchema(isEditing) {
             message: 'New password must be at least 6 characters.',
           })
       : z.string().min(6, 'Password must be at least 6 characters.'),
-    role: z.enum(['member', 'admin', 'user']),
+    role: z.enum(['employee', 'admin']),
   })
 }
 

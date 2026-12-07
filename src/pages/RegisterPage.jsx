@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlertCircle, Eye, EyeOff, ShieldCheck } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -13,6 +13,7 @@ import { registerSchema } from '@/lib/validations'
 export function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
+  const [successMsg, setSuccessMsg] = useState('')
 
   const { register: registerWorkspaceUser } = useWorkspace()
   const navigate = useNavigate()
@@ -20,14 +21,14 @@ export function RegisterPage() {
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(registerSchema),
     defaultValues: {
       fullName: '',
       orgName: '',
       email: '',
-      role: 'member',
+      role: 'employee',
       password: '',
       confirmPassword: '',
     },
@@ -35,6 +36,7 @@ export function RegisterPage() {
 
   const onSubmit = async (data) => {
     setErrorMsg('')
+    setSuccessMsg('')
     const result = await registerWorkspaceUser({
       fullName: data.fullName,
       email: data.email,
@@ -43,7 +45,10 @@ export function RegisterPage() {
       password: data.password,
     })
     if (result.success) {
-      navigate('/dashboard')
+      setSuccessMsg('Account created! Entering dashboard...')
+      setTimeout(() => {
+        navigate('/dashboard')
+      }, 1200)
     } else {
       setErrorMsg(result.message || 'Registration failed.')
     }
@@ -66,10 +71,34 @@ export function RegisterPage() {
           </CardHeader>
 
           <CardContent className="space-y-4">
+            {isSubmitting && (
+              <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-2.5 text-xs text-primary">
+                <Loader2 className="size-3.5 shrink-0 animate-spin" />
+                <span>Creating account in database...</span>
+              </div>
+            )}
+
             {errorMsg && (
               <div className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
                 <AlertCircle className="size-3.5 shrink-0" />
                 <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {successMsg && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-2.5 text-xs text-emerald-700 dark:text-emerald-300">
+                <span className="flex items-center gap-2 font-medium">
+                  <CheckCircle2 className="size-3.5 shrink-0" />
+                  {successMsg}
+                </span>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  onClick={() => navigate('/dashboard')}
+                >
+                  Enter
+                </Button>
               </div>
             )}
 
@@ -121,7 +150,7 @@ export function RegisterPage() {
                   className="flex h-9 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   {...register('role')}
                 >
-                  <option value="member">Team Member</option>
+                  <option value="employee">Employee</option>
                   <option value="admin">Administrator</option>
                 </select>
                 {errors.role && (
@@ -170,8 +199,13 @@ export function RegisterPage() {
                 </div>
               </div>
 
-              <Button type="submit" className="w-full">
-                Register
+              <Button
+                type="submit"
+                disabled={isSubmitting || Boolean(successMsg)}
+                className="w-full gap-2"
+              >
+                {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+                {isSubmitting ? 'Creating Account...' : 'Register'}
               </Button>
             </form>
           </CardContent>

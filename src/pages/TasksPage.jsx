@@ -1,56 +1,29 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  AlertCircle,
-  Bot,
-  CheckCircle2,
   Eye,
-  Globe,
+  Paperclip,
   Plus,
-  RefreshCw,
   Search,
-  Sparkles,
   Trash2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useWorkspace } from '@/context/useWorkspace'
-import { mockApiService } from '@/services/mockApiService'
 
 export function TasksPage() {
-  const { tasks, users, isAdmin, addMultipleTasks, deleteTask, summarizeTask, summarizeAllTasks } = useWorkspace()
+  const {
+    tasks,
+    users,
+    currentUser,
+    canEditTask,
+    canDeleteTask,
+    deleteTask,
+  } = useWorkspace()
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [priorityFilter, setPriorityFilter] = useState('All')
-
-  // Axios Mock API Sync State
-  const [syncingApi, setSyncingApi] = useState(false)
-  const [syncMessage, setSyncMessage] = useState(null)
-  const [syncError, setSyncError] = useState(null)
-
-  const handleSyncMockApi = async () => {
-    setSyncingApi(true)
-    setSyncMessage(null)
-    setSyncError(null)
-
-    try {
-      const res = await mockApiService.fetchMockTasks(4)
-      const mapped = res.data.map((item) => ({
-        title: item.title,
-        description: `Imported via Axios Mock API (/todos #${item.id}).`,
-        status: item.completed ? 'Completed' : 'Todo',
-        priority: item.id % 2 === 0 ? 'High' : 'Medium',
-        tags: ['MockAPI', 'Axios'],
-      }))
-      addMultipleTasks(mapped)
-      setSyncMessage(`Successfully fetched and imported ${res.data.length} tasks via Axios (${res.duration}ms)!`)
-    } catch (err) {
-      setSyncError(err.message || 'Failed to sync with Mock API')
-    } finally {
-      setSyncingApi(false)
-    }
-  }
 
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -105,24 +78,6 @@ export function TasksPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleSyncMockApi}
-            disabled={syncingApi}
-            className="gap-1.5"
-          >
-            {syncingApi ? (
-              <RefreshCw className="size-3.5 animate-spin" />
-            ) : (
-              <Globe className="size-3.5 text-primary" />
-            )}
-            <span>{syncingApi ? 'Syncing Axios...' : 'Sync Mock API'}</span>
-          </Button>
-          <Button variant="outline" size="sm" onClick={summarizeAllTasks} className="gap-1.5">
-            <Sparkles className="size-3.5 text-primary" />
-            AI Summarize All
-          </Button>
           <Link to="/create-task">
             <Button size="sm" className="gap-1.5">
               <Plus className="size-3.5" />
@@ -131,20 +86,6 @@ export function TasksPage() {
           </Link>
         </div>
       </div>
-
-      {/* Sync Status Banner */}
-      {syncMessage && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-2.5 text-xs text-emerald-700 dark:text-emerald-300">
-          <CheckCircle2 className="size-4 shrink-0" />
-          <span>{syncMessage}</span>
-        </div>
-      )}
-      {syncError && (
-        <div className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive">
-          <AlertCircle className="size-4 shrink-0" />
-          <span>{syncError}</span>
-        </div>
-      )}
 
       {/* Filter and Search Bar */}
       <div className="flex flex-wrap items-center gap-3">
@@ -198,41 +139,45 @@ export function TasksPage() {
                 <th scope="col" className="px-4 py-3">Task Details</th>
                 <th scope="col" className="px-4 py-3">Status</th>
                 <th scope="col" className="px-4 py-3">Priority</th>
-                <th scope="col" className="px-4 py-3">Assignee</th>
+                <th scope="col" className="px-4 py-3">Assigned By</th>
+                <th scope="col" className="px-4 py-3">Assigned To</th>
                 <th scope="col" className="px-4 py-3">Due Date</th>
                 <th scope="col" className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {filteredTasks.map((task) => {
-                const assignee = users.find((u) => u.id === task.assigneeId)
+                const assignee = users.find((u) => u.id === task.assigneeId)?.name || task.assignedTo || 'Unassigned'
+                const isMine =
+                  task.assigneeId === currentUser?.id ||
+                  assignee.toLowerCase() === (currentUser?.name || '').toLowerCase()
+                const assignedBy =
+                  task.createdByRole === 'admin'
+                    ? `Admin (${task.createdByName || 'Admin'})`
+                    : task.createdById === currentUser?.id
+                      ? `${task.createdByName || currentUser?.name} (You)`
+                      : `${task.createdByName || assignee} (Self)`
+                const editable = canEditTask(task)
+                const deletable = canDeleteTask(task)
                 return (
-                  <tr key={task.id} className="align-top hover:bg-muted/20 transition-colors">
-                    <td className="px-4 py-3 max-w-md">
-                      <div className="flex items-center gap-2">
-                        <Link
-                          to={`/tasks/${task.id}`}
-                          className="font-mono text-xs text-primary hover:underline font-semibold"
+                  <tr key={task.id} className="align-middle hover:bg-muted/20 transition-colors">
+                    <td className="px-4 py-2.5 max-w-md">
+                      <Link
+                        to={`/tasks/${task.id}`}
+                        className="font-medium text-foreground hover:text-primary transition-colors"
+                      >
+                        {task.title}
+                      </Link>
+                      {task.attachmentUrl && (
+                        <a
+                          href={task.attachmentUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 inline-flex items-center gap-1 rounded border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-primary hover:underline"
                         >
-                          {task.id}
-                        </Link>
-                        <Link to={`/tasks/${task.id}`} className="font-medium text-foreground hover:text-primary transition-colors">
-                          {task.title}
-                        </Link>
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
-                        {task.description}
-                      </p>
-                      {task.aiSummary && (
-                        <div className="mt-2 rounded-lg border border-primary/20 bg-primary/5 p-2.5 text-xs">
-                          <div className="flex items-center gap-1.5 font-semibold text-primary">
-                            <Bot className="size-3.5" />
-                            AI Brief
-                          </div>
-                          <p className="mt-1 text-foreground/90 text-[11px] leading-relaxed">
-                            {task.aiSummary}
-                          </p>
-                        </div>
+                          <Paperclip className="size-3" />
+                          {task.attachmentName || 'Attachment'}
+                        </a>
                       )}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
@@ -245,33 +190,36 @@ export function TasksPage() {
                         {task.priority}
                       </span>
                     </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-xs text-muted-foreground">
+                      {assignedBy}
+                    </td>
                     <td className="px-4 py-3 whitespace-nowrap text-xs text-foreground">
-                      {assignee?.name || 'Unassigned'}
+                      <span className={isMine ? 'font-semibold text-primary' : ''}>
+                        {assignee}{isMine ? ' (You)' : ''}
+                      </span>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-xs text-muted-foreground">
                       {task.dueDate}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <Link to={`/tasks/${task.id}`} title="View / Edit task">
-                          <Button variant="ghost" size="icon-xs">
-                            <Eye className="size-3.5 text-muted-foreground" />
+                    <td className="px-4 py-2.5 whitespace-nowrap text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Link to={`/tasks/${task.id}`}>
+                          <Button variant="outline" size="xs" className="gap-1">
+                            <Eye className="size-3" />
+                            {editable ? 'View Details' : 'View'}
                           </Button>
                         </Link>
                         <Button
                           variant="ghost"
                           size="icon-xs"
-                          onClick={() => summarizeTask(task.id)}
-                          title="Generate AI Summary"
-                        >
-                          <Sparkles className="size-3.5 text-primary" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
+                          disabled={!deletable}
                           onClick={() => deleteTask(task.id)}
-                          title={isAdmin ? 'Delete task' : 'Admin only'}
-                          className={!isAdmin ? 'opacity-40 cursor-not-allowed' : 'text-destructive'}
+                          title={
+                            deletable
+                              ? 'Delete task'
+                              : 'Only admins or the employee who created this task can delete it'
+                          }
+                          className={!deletable ? 'opacity-40 cursor-not-allowed' : 'text-destructive'}
                         >
                           <Trash2 className="size-3.5" />
                         </Button>
@@ -282,7 +230,7 @@ export function TasksPage() {
               })}
               {filteredTasks.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-muted-foreground">
                     No tasks match the active filters or search query.
                   </td>
                 </tr>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlertCircle, Eye, EyeOff, ShieldCheck } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Eye, EyeOff, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -13,38 +13,62 @@ import { loginSchema } from '@/lib/validations'
 export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
+  const [successMsg, setSuccessMsg] = useState('')
 
-  const { login, users } = useWorkspace()
+  const { login } = useWorkspace()
   const navigate = useNavigate()
 
   const {
     register,
     handleSubmit,
-    setValue,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: 'alex.rivera@pulseworks.ai',
-      password: 'Password123!',
+      email: '',
+      password: '',
       rememberMe: true,
     },
   })
 
   const onSubmit = async (data) => {
     setErrorMsg('')
+    setSuccessMsg('')
     const result = await login(data.email, data.password)
     if (result.success) {
-      navigate('/dashboard')
+      setSuccessMsg('Login successful! Entering dashboard...')
+      setTimeout(() => {
+        navigate('/dashboard')
+      }, 900)
     } else {
-      setErrorMsg(result.message || 'Invalid credentials.')
+      setErrorMsg(result.message || 'Invalid email or password.')
     }
   }
 
-  const fillDemo = (user) => {
-    setValue('email', user.email, { shouldValidate: true })
-    setValue('password', user.password, { shouldValidate: true })
-    setErrorMsg('')
+  // Separate full-screen loading page while verifying credentials in database
+  if (isSubmitting) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-background text-foreground p-6">
+        <div className="flex flex-col items-center gap-4">
+          <div
+            className="size-10 rounded-full border-3 border-muted border-t-indigo-600 animate-spin"
+            role="status"
+            aria-label="Signing in"
+          />
+          <div className="flex items-center gap-2">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-indigo-600 text-white">
+              <ShieldCheck className="size-4" />
+            </div>
+            <span className="text-xl font-bold tracking-tight text-foreground">
+              PulseWorks
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Verifying your credentials...
+          </p>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -65,9 +89,26 @@ export function LoginPage() {
 
           <CardContent className="space-y-4">
             {errorMsg && (
-              <div className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+              <div className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive">
                 <AlertCircle className="size-3.5 shrink-0" />
                 <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {successMsg && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-2.5 text-xs text-emerald-700 dark:text-emerald-300">
+                <span className="flex items-center gap-2 font-medium">
+                  <CheckCircle2 className="size-3.5 shrink-0" />
+                  {successMsg}
+                </span>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  onClick={() => navigate('/dashboard')}
+                >
+                  Enter
+                </Button>
               </div>
             )}
 
@@ -78,6 +119,7 @@ export function LoginPage() {
                   id="email"
                   type="email"
                   placeholder="name@company.com"
+                  disabled={Boolean(successMsg)}
                   aria-invalid={Boolean(errors.email)}
                   {...register('email')}
                 />
@@ -97,6 +139,7 @@ export function LoginPage() {
                   <Input
                     id="password"
                     type={showPassword ? 'text' : 'password'}
+                    disabled={Boolean(successMsg)}
                     aria-invalid={Boolean(errors.password)}
                     className="pr-9"
                     {...register('password')}
@@ -119,6 +162,7 @@ export function LoginPage() {
                 <label className="flex items-center gap-2 cursor-pointer text-muted-foreground">
                   <input
                     type="checkbox"
+                    disabled={Boolean(successMsg)}
                     className="rounded border-input text-primary"
                     {...register('rememberMe')}
                   />
@@ -126,32 +170,14 @@ export function LoginPage() {
                 </label>
               </div>
 
-              <Button type="submit" className="w-full">
+              <Button
+                type="submit"
+                disabled={Boolean(successMsg)}
+                className="w-full"
+              >
                 Sign In
               </Button>
             </form>
-
-            <div className="pt-2 border-t border-border flex items-center justify-between gap-2 text-xs">
-              <span className="text-muted-foreground">Demo:</span>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={() => fillDemo(users[0])}
-                >
-                  Admin
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={() => fillDemo(users[1])}
-                >
-                  Member
-                </Button>
-              </div>
-            </div>
           </CardContent>
 
           <CardFooter className="justify-center border-t border-border pt-3">

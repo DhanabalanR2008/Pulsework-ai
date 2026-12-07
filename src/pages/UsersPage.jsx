@@ -30,7 +30,7 @@ export function UsersPage() {
       fullName: '',
       email: '',
       password: '',
-      role: 'member',
+      role: 'employee',
     },
   })
 
@@ -58,7 +58,7 @@ export function UsersPage() {
       fullName: '',
       email: '',
       password: '',
-      role: 'member',
+      role: 'employee',
     })
   }
 
@@ -90,7 +90,7 @@ export function UsersPage() {
       fullName: u.fullName || u.name || '',
       email: u.email || '',
       password: '',
-      role: u.role || 'member',
+      role: u.role === 'admin' ? 'admin' : 'employee',
     })
   }
 
@@ -184,9 +184,8 @@ export function UsersPage() {
                   className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none"
                   {...register('role')}
                 >
-                  <option value="member">Member</option>
+                  <option value="employee">Employee</option>
                   <option value="admin">Admin</option>
-                  <option value="user">User</option>
                 </select>
               </div>
               <div className="flex items-center gap-2 pt-2">

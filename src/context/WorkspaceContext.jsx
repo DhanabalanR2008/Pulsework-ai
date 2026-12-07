@@ -3,6 +3,8 @@ import { WorkspaceContext } from './WorkspaceContextInstance'
 import { taskApiService } from '../services/taskApiService'
 import { authApiService } from '../services/authApiService'
 import { userApiService } from '../services/userApiService'
+import { aiApiService } from '../services/aiApiService'
+import { getAuthToken, setAuthToken } from '../lib/authToken'
 
 const INITIAL_USERS = [
   {
@@ -296,7 +298,7 @@ function getCurrentClockTime() {
 export function WorkspaceProvider({ children }) {
   const [users, setUsers] = useState([])
   const [currentUser, setCurrentUser] = useState(INITIAL_USERS[0])
-  const [isAuthenticated, setIsAuthenticated] = useState(true)
+  const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(getAuthToken()))
 
   const [tasks, setTasks] = useState([])
   const [dbStatus, setDbStatus] = useState({ connected: false, host: null, database: null })
@@ -316,8 +318,30 @@ export function WorkspaceProvider({ children }) {
         return
       }
 
+      const token = getAuthToken()
+      if (!token) {
+        setIsAuthenticated(false)
+        return
+      }
+      try {
+        const meRes = await authApiService.getMe()
+        if (meRes?.user) {
+          const me = {
+            ...meRes.user,
+            id: meRes.user._id || meRes.user.id,
+            name: meRes.user.fullName || meRes.user.name || 'User',
+          }
+          setCurrentUser(me)
+          setIsAuthenticated(true)
+        }
+      } catch {
+        setAuthToken(null)
+        setIsAuthenticated(false)
+        return
+      }
+
       const [remoteTasks, remoteUsers] = await Promise.all([
-        taskApiService.getTasks(),
+        taskApiService.getTasks().catch(() => []),
         userApiService.getAll().catch(() => []),
       ])
 
@@ -376,6 +400,18 @@ export function WorkspaceProvider({ children }) {
 
   const isAdmin = currentUser?.role === 'admin'
 
+  const canEditTask = (task) => {
+    if (!task) return false
+    if (isAdmin) return true
+    return task.assigneeId === currentUser?.id || task.createdById === currentUser?.id
+  }
+
+  const canDeleteTask = (task) => {
+    if (!task) return false
+    if (isAdmin) return true
+    return task.createdById === currentUser?.id && task.createdByRole !== 'admin'
+  }
+
   const pushActivity = (actor, action, target, type = 'task') => {
     const entry = {
       id: createId('act'),
@@ -402,113 +438,74 @@ export function WorkspaceProvider({ children }) {
     setAuditLogs((prev) => [entry, ...prev])
   }
 
-  // Auth methods
+  // Auth methods — always verify against MongoDB backend
   const login = async (email, password) => {
-    if (dbStatus.connected) {
-      try {
-        const saved = await authApiService.login(email, password)
-        const mapped = {
-          ...saved,
-          id: saved._id || saved.id,
-          name: saved.fullName || saved.name || email,
-          avatar: saved.avatar || (saved.fullName || email).slice(0, 2).toUpperCase(),
-        }
-        setUsers((prev) =>
-          prev.some((u) => u.id === mapped.id || u.email === mapped.email)
-            ? prev.map((u) => (u.email === mapped.email ? mapped : u))
-            : [mapped, ...prev]
-        )
-        setCurrentUser(mapped)
-        setIsAuthenticated(true)
-        pushAuditLog('USER_LOGIN', mapped.email, 'Success')
-        pushActivity(mapped.name, 'signed in as', (mapped.role || 'member').toUpperCase(), 'security')
-        return { success: true, user: mapped }
-      } catch (err) {
-        return {
-          success: false,
-          message: err.response?.data?.message || err.message || 'Login failed.',
-        }
+    try {
+      const res = await authApiService.login(email, password)
+      if (res?.token) setAuthToken(res.token)
+      const saved = res?.user || res
+      const mapped = {
+        ...saved,
+        id: saved._id || saved.id,
+        name: saved.fullName || saved.name || email,
+        avatar: saved.avatar || (saved.fullName || email).slice(0, 2).toUpperCase(),
+      }
+      setUsers((prev) =>
+        prev.some((u) => u.id === mapped.id || u.email === mapped.email)
+          ? prev.map((u) => (u.email === mapped.email ? mapped : u))
+          : [mapped, ...prev]
+      )
+      setCurrentUser(mapped)
+      setIsAuthenticated(true)
+      pushAuditLog('USER_LOGIN', mapped.email, 'Success')
+      pushActivity(mapped.name, 'signed in as', (mapped.role || 'member').toUpperCase(), 'security')
+      await refreshFromMongoDB()
+      return { success: true, user: mapped, token: res?.token }
+    } catch (err) {
+      return {
+        success: false,
+        message:
+          err.response?.data?.message ||
+          err.message ||
+          'Unable to verify credentials with the database.',
       }
     }
-
-    const matched = users.find((u) => u.email.toLowerCase() === email.toLowerCase().trim())
-    if (matched) {
-      setCurrentUser(matched)
-      setIsAuthenticated(true)
-      pushAuditLog('USER_LOGIN', matched.email, 'Success')
-      pushActivity(matched.name, 'signed in as', matched.role.toUpperCase(), 'security')
-      return { success: true, user: matched }
-    }
-    const fallbackUser = {
-      id: createId('u'),
-      name: email.split('@')[0].replace('.', ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-      email: email.trim(),
-      password,
-      role: email.includes('admin') ? 'admin' : 'member',
-      title: email.includes('admin') ? 'Workspace Administrator' : 'Enterprise Member',
-      avatar: email.slice(0, 2).toUpperCase(),
-      organization: 'Enterprise Workspace',
-    }
-    setUsers((prev) => [...prev, fallbackUser])
-    setCurrentUser(fallbackUser)
-    setIsAuthenticated(true)
-    pushAuditLog('USER_LOGIN_NEW', fallbackUser.email, 'Success')
-    pushActivity(fallbackUser.name, 'signed in as', fallbackUser.role.toUpperCase(), 'security')
-    return { success: true, user: fallbackUser }
   }
 
   const register = async (data) => {
-    if (dbStatus.connected) {
-      try {
-        const saved = await authApiService.register(data)
-        const mapped = {
-          ...saved,
-          id: saved._id || saved.id,
-          name: saved.fullName || saved.name || data.fullName,
-          avatar: saved.avatar || (saved.fullName || data.fullName).slice(0, 2).toUpperCase(),
-        }
-        setUsers((prev) => [mapped, ...prev])
-        setCurrentUser(mapped)
-        setIsAuthenticated(true)
-        pushAuditLog('USER_REGISTER', mapped.email, 'Success')
-        pushActivity(mapped.name, 'registered workspace account', (mapped.role || 'member').toUpperCase(), 'security')
-        return { success: true, user: mapped }
-      } catch (err) {
-        return {
-          success: false,
-          message: err.response?.data?.message || err.message || 'Registration failed.',
-        }
+    try {
+      const res = await authApiService.register(data)
+      if (res?.token) setAuthToken(res.token)
+      const saved = res?.user || res
+      const mapped = {
+        ...saved,
+        id: saved._id || saved.id,
+        name: saved.fullName || saved.name || data.fullName,
+        avatar: saved.avatar || (saved.fullName || data.fullName).slice(0, 2).toUpperCase(),
+      }
+      setUsers((prev) => [mapped, ...prev])
+      setCurrentUser(mapped)
+      setIsAuthenticated(true)
+      pushAuditLog('USER_REGISTER', mapped.email, 'Success')
+      pushActivity(mapped.name, 'registered workspace account', (mapped.role || 'member').toUpperCase(), 'security')
+      await refreshFromMongoDB()
+      return { success: true, user: mapped, token: res?.token }
+    } catch (err) {
+      return {
+        success: false,
+        message:
+          err.response?.data?.message ||
+          err.message ||
+          'Unable to register account in the database.',
       }
     }
-
-    const initials = data.fullName
-      .trim()
-      .split(/\s+/)
-      .map((n) => n[0]?.toUpperCase())
-      .join('')
-      .slice(0, 2)
-    const newUser = {
-      id: createId('u'),
-      name: data.fullName.trim(),
-      email: data.email.trim(),
-      password: data.password,
-      role: data.role || 'member',
-      title: data.role === 'admin' ? 'Workspace Administrator' : 'Team Member',
-      avatar: initials || 'PW',
-      organization: data.orgName?.trim() || 'Enterprise Workspace',
-    }
-    setUsers((prev) => [...prev, newUser])
-    setCurrentUser(newUser)
-    setIsAuthenticated(true)
-    pushAuditLog('USER_REGISTER', newUser.email, 'Success')
-    pushActivity(newUser.name, 'registered workspace account', newUser.role.toUpperCase(), 'security')
-    return { success: true, user: newUser }
   }
 
   const logout = () => {
     if (currentUser) {
       pushAuditLog('USER_LOGOUT', currentUser.email, 'Success')
     }
+    setAuthToken(null)
     setIsAuthenticated(false)
   }
 
@@ -530,9 +527,17 @@ export function WorkspaceProvider({ children }) {
       priority: taskData.priority || 'Medium',
       assigneeId: taskData.assigneeId || currentUser.id,
       assignedTo: users.find((u) => u.id === (taskData.assigneeId || currentUser.id))?.name || currentUser.name,
+      createdById: currentUser.id,
+      createdByName: currentUser.name,
+      createdByRole: currentUser.role,
       dueDate: taskData.dueDate || '2026-12-05',
       tags: taskData.tags || ['Enterprise'],
       aiSummary: null,
+      attachmentUrl: taskData.attachmentUrl || null,
+      attachmentName: taskData.attachmentName || null,
+      attachmentType: taskData.attachmentType || null,
+      attachmentSize: taskData.attachmentSize || null,
+      attachmentPublicId: taskData.attachmentPublicId || null,
       actor: currentUser.name,
       role: currentUser.role,
     }
@@ -585,11 +590,11 @@ export function WorkspaceProvider({ children }) {
   }
 
   const deleteTask = async (taskId) => {
-    if (!isAdmin) {
+    const task = tasks.find((t) => t.id === taskId)
+    if (!canDeleteTask(task)) {
       pushAuditLog('DELETE_TASK_ATTEMPT', taskId, 'Denied')
       return false
     }
-    const task = tasks.find((t) => t.id === taskId)
     if (dbStatus.connected) {
       await taskApiService.deleteTask(taskId)
     }
@@ -635,19 +640,33 @@ export function WorkspaceProvider({ children }) {
     return `Executive Brief (${task.id}): "${task.title}" is ${task.status} (${task.priority} priority) under ${assignee}. Scope: ${task.description} Assessment: ${urgency} Next: ${nextStep}`
   }
 
-  const summarizeTask = (taskId) => {
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === taskId ? { ...t, aiSummary: generateTaskAISummary(t) } : t
+  const summarizeTask = async (taskId) => {
+    const task = tasks.find((t) => t.id === taskId)
+    if (!task) return null
+
+    let summaryText
+    try {
+      const res = await aiApiService.generateSummary(
+        task.description || task.title,
+        { title: task.title, status: task.status, priority: task.priority }
       )
+      summaryText = res?.response || generateTaskAISummary(task)
+    } catch {
+      summaryText = generateTaskAISummary(task)
+    }
+
+    setTasks((prev) =>
+      prev.map((t) => (t.id === taskId ? { ...t, aiSummary: summaryText } : t))
     )
-    pushActivity('PulseWorks AI', 'generated task summary for', taskId, 'ai')
+    if (dbStatus.connected) {
+      taskApiService.updateTask(taskId, { aiSummary: summaryText }).catch(() => {})
+    }
+    pushActivity('PulseWorks AI', 'generated Gemini summary for', taskId, 'ai')
+    return summaryText
   }
 
-  const summarizeAllTasks = () => {
-    setTasks((prev) =>
-      prev.map((t) => ({ ...t, aiSummary: generateTaskAISummary(t) }))
-    )
+  const summarizeAllTasks = async () => {
+    await Promise.all(tasks.map((t) => summarizeTask(t.id)))
     pushActivity('PulseWorks AI', 'generated summaries for', `${tasks.length} tasks`, 'ai')
   }
 
@@ -686,18 +705,27 @@ export function WorkspaceProvider({ children }) {
     return true
   }
 
-  const askDocumentQuestion = (question) => {
+  const askDocumentQuestion = async (question) => {
     const doc = documents.find((d) => d.id === selectedDocId) || documents[0]
     if (!doc || !question.trim()) return null
 
-    const q = question.toLowerCase()
     let answerText
-    if (q.includes('admin') || q.includes('privilege') || q.includes('role')) {
-      answerText = `Based on "${doc.name}": Administrators hold elevated privileges (audit log export, task deletion, policy management). Team members execute tasks, upload files, query the AI Assistant, and chat.`
-    } else if (q.includes('security') || q.includes('encrypt') || q.includes('token') || q.includes('auth')) {
-      answerText = `Based on "${doc.name}": PulseWorks AI enforces AES-256 encryption at rest, TLS 1.3 in transit, bcrypt hashed passwords, and rotating HTTP-only refresh tokens with 15-min JWT access expiration.`
-    } else {
-      answerText = `Grounded excerpt from "${doc.name}": ${doc.content.slice(0, 220)}... Document indexing enables grounded factual Q&A without manual specification lookup.`
+    try {
+      const res = await aiApiService.askDocument(question.trim(), doc.name, doc.content)
+      answerText = res?.response
+    } catch {
+      answerText = null
+    }
+
+    if (!answerText) {
+      const q = question.toLowerCase()
+      if (q.includes('admin') || q.includes('privilege') || q.includes('role')) {
+        answerText = `Based on "${doc.name}": Administrators hold elevated privileges (audit log export, task deletion, policy management). Team members execute tasks, upload files, query the AI Assistant, and chat.`
+      } else if (q.includes('security') || q.includes('encrypt') || q.includes('token') || q.includes('auth')) {
+        answerText = `Based on "${doc.name}": PulseWorks AI enforces AES-256 encryption at rest, TLS 1.3 in transit, bcrypt hashed passwords, and rotating HTTP-only refresh tokens with 15-min JWT access expiration.`
+      } else {
+        answerText = `Grounded excerpt from "${doc.name}": ${doc.content.slice(0, 220)}... Document indexing enables grounded factual Q&A without manual specification lookup.`
+      }
     }
 
     const qaEntry = {
@@ -797,14 +825,32 @@ export function WorkspaceProvider({ children }) {
     [documents, selectedDocId]
   )
 
+  const updateProfile = async (profileData) => {
+    const res = await authApiService.updateMe(profileData)
+    if (res?.user) {
+      const updated = {
+        ...res.user,
+        id: res.user._id || res.user.id,
+        name: res.user.fullName || res.user.name || 'User',
+      }
+      setCurrentUser(updated)
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? { ...u, ...updated } : u)))
+      return updated
+    }
+    return null
+  }
+
   const value = {
     users,
     currentUser,
     isAdmin,
+    canEditTask,
+    canDeleteTask,
     isAuthenticated,
     login,
     register,
     logout,
+    updateProfile,
     switchUser,
     tasks,
     dbStatus,

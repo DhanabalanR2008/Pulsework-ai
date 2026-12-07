@@ -1,148 +1,126 @@
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Bot, FileText, Search, Sparkles } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { AlertCircle, Loader2, Send, Sparkles } from 'lucide-react'
 import { useWorkspace } from '@/context/useWorkspace'
+import { aiApiService } from '@/services/aiApiService'
 import { aiQuestionSchema } from '@/lib/validations'
 
 export function AiAssistantPage() {
-  const { documents, selectedDoc, setSelectedDocId, docQaHistory, askDocumentQuestion } =
-    useWorkspace()
+  const { currentUser } = useWorkspace()
+  const [messages, setMessages] = useState([])
+  const [errorMsg, setErrorMsg] = useState('')
 
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(aiQuestionSchema),
     defaultValues: { question: '' },
   })
 
-  const onSubmit = (data) => {
-    askDocumentQuestion(data.question)
-    reset()
+  const onSubmit = async (data) => {
+    setErrorMsg('')
+    try {
+      const res = await aiApiService.askPrompt(data.question)
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `msg-${Date.now()}`,
+          question: data.question,
+          answer: res.response,
+        },
+      ])
+      reset()
+    } catch (err) {
+      setErrorMsg(
+        err.response?.data?.message || err.message || 'Unable to get a response right now.'
+      )
+    }
   }
 
+  const firstName = (currentUser?.name || 'there').split(' ')[0]
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          AI Document Intelligence &amp; Summarization
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Ask natural-language questions grounded in organizational specifications and policies.
-        </p>
-      </div>
+    <div className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-2xl flex-col justify-center py-6 space-y-8">
+      {errorMsg && (
+        <div className="flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-xs text-destructive">
+          <AlertCircle className="size-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-1">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <FileText className="size-4 text-primary" />
-              <div>
-                <CardTitle className="text-base">Indexed Documents</CardTitle>
-                <CardDescription>Select a document to ground questions</CardDescription>
+      {messages.length === 0 ? (
+        <div className="text-center space-y-1.5">
+          <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
+            Hello, {firstName}.
+          </h1>
+          <p className="text-2xl sm:text-3xl font-normal tracking-tight text-muted-foreground/70">
+            How can I help you?
+          </p>
+        </div>
+      ) : (
+        <div className="max-h-[26rem] overflow-y-auto space-y-4 pr-1">
+          {messages.map((item) => (
+            <div key={item.id} className="space-y-2.5">
+              <div className="flex justify-end">
+                <div className="max-w-[80%] rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 dark:from-indigo-600 dark:to-violet-600 px-4 py-2.5 text-sm text-white shadow-xs">
+                  {item.question}
+                </div>
+              </div>
+              <div className="flex justify-start">
+                <div className="max-w-[85%] rounded-2xl border border-border bg-card px-4 py-3 text-sm text-foreground whitespace-pre-wrap shadow-xs">
+                  {item.answer}
+                </div>
               </div>
             </div>
-          </CardHeader>
+          ))}
 
-          <CardContent className="space-y-3">
-            <div className="space-y-1.5">
-              {documents.map((doc) => (
-                <button
-                  key={doc.id}
-                  type="button"
-                  onClick={() => setSelectedDocId(doc.id)}
-                  className={`w-full rounded-lg border p-2.5 text-left text-xs transition-colors ${
-                    selectedDoc?.id === doc.id
-                      ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                      : 'border-border hover:bg-muted/50'
-                  }`}
-                >
-                  <p className="font-semibold text-foreground truncate">{doc.name}</p>
-                  <p className="mt-0.5 text-muted-foreground text-[11px]">
-                    {doc.type} · {doc.size} · Uploaded by {doc.uploadedBy}
-                  </p>
-                </button>
-              ))}
+          {isSubmitting && (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground pl-1">
+              <Loader2 className="size-3.5 animate-spin text-emerald-600 dark:text-indigo-500" />
+              <span>Thinking...</span>
             </div>
+          )}
+        </div>
+      )}
 
-            {selectedDoc && (
-              <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs space-y-1">
-                <p className="font-semibold text-foreground">Extracted Content Preview</p>
-                <p className="text-muted-foreground leading-relaxed line-clamp-6 text-[11px]">
-                  {selectedDoc.content}
-                </p>
-              </div>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-2">
+        <div className="flex items-center gap-3 rounded-full border border-emerald-500/40 dark:border-indigo-400/50 bg-card px-3.5 py-2.5 shadow-[0_8px_30px_rgba(16,185,129,0.14)] dark:shadow-[0_8px_30px_rgba(99,102,241,0.16)] transition-shadow focus-within:border-emerald-600 dark:focus-within:border-indigo-500">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-teal-600 dark:from-indigo-600 dark:to-violet-600 text-white shadow-sm">
+            <Sparkles className="size-4" aria-hidden="true" />
+          </div>
+
+          <input
+            type="text"
+            placeholder="Ask anything, generate ideas, or create actions ..."
+            disabled={isSubmitting}
+            aria-label="Ask AI anything"
+            aria-invalid={Boolean(errors.question)}
+            className="flex-1 min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+            {...register('question')}
+          />
+
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            aria-label="Send prompt"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-teal-600 dark:from-indigo-600 dark:to-violet-600 text-white shadow-sm transition-transform hover:scale-105 active:scale-95 disabled:opacity-60"
+          >
+            {isSubmitting ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Send className="size-4" />
             )}
-          </CardContent>
-        </Card>
+          </button>
+        </div>
 
-        <Card className="lg:col-span-2 flex flex-col">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-base">Grounded AI Document Assistant</CardTitle>
-                <CardDescription>
-                  Inference target: <strong className="text-foreground">{selectedDoc?.name || 'All Files'}</strong>
-                </CardDescription>
-              </div>
-              <Sparkles className="size-4 text-primary" />
-            </div>
-          </CardHeader>
-
-          <CardContent className="flex-1 flex flex-col gap-4">
-            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-1">
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    placeholder="Ask a question about roles, encryption, token expiration, audit logs..."
-                    aria-invalid={Boolean(errors.question)}
-                    className="pl-8 text-sm"
-                    {...register('question')}
-                  />
-                </div>
-                <Button type="submit" className="gap-1.5">
-                  <Bot className="size-4" />
-                  Ask AI
-                </Button>
-              </div>
-              {errors.question && (
-                <p className="text-xs text-destructive">{errors.question.message}</p>
-              )}
-            </form>
-
-            <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
-              {docQaHistory.map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-2 text-xs"
-                >
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span className="font-semibold text-foreground">Q: {item.question}</span>
-                    <span className="font-mono text-[10px] bg-muted px-1.5 py-0.5 rounded">
-                      {item.docName}
-                    </span>
-                  </div>
-                  <p className="leading-relaxed text-foreground/90 text-xs">
-                    <strong className="text-primary font-semibold">PulseWorks AI:</strong> {item.answer}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+        {errors.question && (
+          <p className="px-4 text-xs text-destructive">{errors.question.message}</p>
+        )}
+      </form>
     </div>
   )
 }

@@ -1,9 +1,12 @@
 import axios from 'axios'
+import { attachAuthInterceptor } from '@/lib/authToken'
 
-const fileClient = axios.create({
-  baseURL: '/api/files',
-  timeout: 30000,
-})
+const fileClient = attachAuthInterceptor(
+  axios.create({
+    baseURL: '/api/files',
+    timeout: 30000,
+  })
+)
 
 export const fileApiService = {
   async getAll() {

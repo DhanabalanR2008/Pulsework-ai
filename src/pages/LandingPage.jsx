@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import {
   Activity,
   Bot,
@@ -11,10 +10,8 @@ import {
   ShieldAlert,
   Sparkles,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Navbar } from '@/components/layout/Navbar'
-import { Footer } from '@/components/layout/Footer'
 
 const FEATURES = [
   { icon: FolderKanban, title: 'Task Management', desc: 'Organize tasks with status pipelines, priorities, and deadlines.' },
@@ -112,27 +109,7 @@ export function LandingPage() {
             })}
           </div>
         </section>
-
-        {/* Bottom CTA */}
-        <section className="max-w-4xl mx-auto px-4">
-          <Card className="bg-muted/30 p-6 text-center space-y-3">
-            <h2 className="text-xl font-bold text-foreground">Get Started with PulseWorks AI</h2>
-            <p className="text-xs text-muted-foreground max-w-md mx-auto">
-              Create an enterprise account or sign in to access your workspace.
-            </p>
-            <div className="flex justify-center gap-2 pt-1">
-              <Link to="/register">
-                <Button size="sm">Create Account</Button>
-              </Link>
-              <Link to="/login">
-                <Button variant="outline" size="sm">Sign In</Button>
-              </Link>
-            </div>
-          </Card>
-        </section>
       </main>
-
-      <Footer />
     </div>
   )
 }
