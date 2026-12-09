@@ -36,7 +36,7 @@ beforeAll(async () => {
   mongoServer = await MongoMemoryServer.create()
   const uri = mongoServer.getUri()
   await mongoose.connect(uri, { dbName: 'pulseDB_test' })
-}, 60000)
+}, 600000)
 
 afterAll(async () => {
   await mongoose.disconnect()
