@@ -68,9 +68,13 @@ app.use('/api/audit-logs', auditRoutes)
 app.use(notFound)
 app.use(errorHandler)
 
-connectDB()
+if (process.env.NODE_ENV !== 'test') {
+  connectDB()
 
-server.listen(PORT, () => {
-  console.log(`pulseworks-backend running on http://localhost:${PORT}`)
-  console.log('Socket.IO server is ready')
-})
+  server.listen(PORT, () => {
+    console.log(`pulseworks-backend running on http://localhost:${PORT}`)
+    console.log('Socket.IO server is ready')
+  })
+}
+
+export { app, server, io }

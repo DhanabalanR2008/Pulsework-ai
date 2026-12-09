@@ -38,7 +38,7 @@ export const errorHandler = (err, _req, res, _next) => {
     })
   }
 
-  const statusCode = res.statusCode >= 400 ? res.statusCode : 500
+  const statusCode = err.statusCode || err.status || (res.statusCode >= 400 ? res.statusCode : 500)
   res.status(statusCode).json({
     success: false,
     message: err.message || 'Internal Server Error',
