@@ -6,7 +6,7 @@ import { authApiService } from '../services/authApiService'
 import { userApiService } from '../services/userApiService'
 import { aiApiService } from '../services/aiApiService'
 import { auditApiService } from '../services/auditApiService'
-import api from '../config/api'
+import { SOCKET_BASE_URL } from '../config/api'
 import { getAuthToken, setAuthToken } from '../lib/authToken'
 
 const INITIAL_USERS = [
@@ -364,8 +364,7 @@ export function WorkspaceProvider({ children }) {
     const token = getAuthToken()
     if (!isAuthenticated || !token || !currentUser?.id) return
 
-    const baseUrl = (api.defaults.baseURL || 'http://localhost:5000/api').replace(/\/api\/?$/, '')
-    const socket = io(baseUrl, {
+    const socket = io(SOCKET_BASE_URL, {
       auth: { token },
     })
 

@@ -1,11 +1,10 @@
 import axios from 'axios'
+import { API_BASE_URL } from '@/config/api'
 import { attachAuthInterceptor } from '@/lib/authToken'
-
-const apiBaseUrl = import.meta.env.VITE_API_URL || '/api'
 
 const employeeClient = attachAuthInterceptor(
   axios.create({
-    baseURL: apiBaseUrl,
+    baseURL: API_BASE_URL,
     timeout: 8000,
     headers: {
       'Content-Type': 'application/json',

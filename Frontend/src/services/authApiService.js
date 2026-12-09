@@ -1,9 +1,10 @@
 import axios from 'axios'
+import { API_BASE_URL } from '@/config/api'
 import { attachAuthInterceptor } from '@/lib/authToken'
 
 const authClient = attachAuthInterceptor(
   axios.create({
-    baseURL: '/api/auth',
+    baseURL: `${API_BASE_URL}/auth`,
     timeout: 8000,
     headers: {
       'Content-Type': 'application/json',

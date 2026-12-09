@@ -1,7 +1,8 @@
 import axios from 'axios'
+import { API_BASE_URL } from '@/config/api'
 
 const aiClient = axios.create({
-  baseURL: '/api/ai',
+  baseURL: `${API_BASE_URL}/ai`,
   timeout: 25000,
   headers: {
     'Content-Type': 'application/json',
