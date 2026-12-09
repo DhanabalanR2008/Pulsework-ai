@@ -4,7 +4,7 @@ import { socketAuth } from '../middleware/socketAuth.js'
 export function initializeSocket(httpServer) {
   const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean)
 
   const io = new Server(httpServer, {
