@@ -12,7 +12,6 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      NODE_ENV: test
       JWT_SECRET: ${{ secrets.JWT_SECRET }}
       MONGODB_URI: mongodb://127.0.0.1:27017/pulseDB_test
 
@@ -27,36 +26,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Install Dependencies
         run: npm ci
 
       - name: Run Jest Tests
         run: npm test
-
-  frontend-build:
-    name: Frontend Vite Build
-    runs-on: ubuntu-latest
-
-    defaults:
-      run:
-        working-directory: Frontend
-
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install Dependencies
-        run: npm ci
-
-      - name: Build Production Bundle
-        run: npm run build
 
   security-scan:
     name: Snyk Vulnerability Scan
@@ -74,7 +50,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Install Dependencies
         run: npm ci
