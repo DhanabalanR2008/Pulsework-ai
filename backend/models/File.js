@@ -41,6 +41,25 @@ const fileSchema = new mongoose.Schema(
       type: String,
       default: 'Workspace User',
     },
+    uploaderId: {
+      type: String,
+      default: '',
+      index: true,
+    },
+    tenantId: {
+      type: String,
+      default: 'Enterprise Workspace',
+      trim: true,
+      index: true,
+    },
+    chunkCount: {
+      type: Number,
+      default: 0,
+    },
+    vectorIndexed: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 )

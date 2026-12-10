@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
+    "@pinecone-database/pinecone": "^9.2.0",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^2.11.0",
     "cookie-parser": "^1.4.7",
@@ -23,6 +24,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.4",
     "multer": "^2.5.0",
+    "pdf-parse": "^2.4.5",
     "sanitize-html": "^2.18.2",
     "socket.io": "^4.8.4",
     "winston": "^3.19.0",

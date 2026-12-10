@@ -17,6 +17,7 @@ router.use(protect)
 
 router.get('/', getFiles)
 router.post('/', upload.single('file'), validateUploadedFile, uploadFile)
+router.post('/upload', upload.single('file'), validateUploadedFile, uploadFile)
 router.delete('/:id', deleteFile)
 
 export default router

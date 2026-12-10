@@ -201,6 +201,7 @@ export function FilesPage() {
                 </div>
                 <CardDescription>
                   {(file.format || file.resourceType || 'FILE').toUpperCase()} · {file.sizeLabel}
+                  {file.vectorIndexed ? ` · Pinecone (${file.chunkCount} chunks)` : ''}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 text-xs">

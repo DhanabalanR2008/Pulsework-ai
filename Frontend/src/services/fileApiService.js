@@ -20,7 +20,7 @@ export const fileApiService = {
     if (uploadedBy) formData.append('uploadedBy', uploadedBy)
     if (role) formData.append('role', role)
 
-    const res = await fileClient.post('/', formData, {
+    const res = await fileClient.post('/upload', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },

@@ -2,6 +2,15 @@ import mongoose from 'mongoose'
 import cloudinary from '../config/cloundinaryConfig.js'
 import { FileRecord } from '../models/File.js'
 import { AuditLog } from '../models/AuditLog.js'
+import { extractTextFromBuffer, chunkText } from '../utils/textChunker.js'
+import {
+  deleteDocumentFromPinecone,
+  indexDocumentInPinecone,
+} from '../utils/pineconeRag.js'
+
+function resolveTenantId(req) {
+  return (req.user?.organization || req.body?.tenantId || 'Enterprise Workspace').trim()
+}
 
 function formatBytes(bytes) {
   if (!bytes || bytes < 1024) return `${bytes || 0} B`
@@ -28,9 +37,14 @@ function uploadBufferToCloudinary(buffer, originalName, mimeType) {
   })
 }
 
-export const getFiles = async (_req, res, next) => {
+export const getFiles = async (req, res, next) => {
   try {
-    const files = await FileRecord.find().sort({ createdAt: -1 }).lean()
+    const tenantId = resolveTenantId(req)
+    const files = await FileRecord.find({
+      $or: [{ tenantId }, { tenantId: { $exists: false } }],
+    })
+      .sort({ createdAt: -1 })
+      .lean()
     res.status(200).json(files)
   } catch (err) {
     next(err)
@@ -42,6 +56,9 @@ export const uploadFile = async (req, res, next) => {
     if (!req.file) {
       return res.status(400).json({ success: false, message: 'No file provided.' })
     }
+
+    const tenantId = resolveTenantId(req)
+    const uploaderId = req.user?._id ? String(req.user._id) : ''
 
     const result = await uploadBufferToCloudinary(
       req.file.buffer,
@@ -58,12 +75,40 @@ export const uploadFile = async (req, res, next) => {
       mimeType: req.file.mimetype,
       sizeBytes: req.file.size,
       sizeLabel: formatBytes(req.file.size),
-      uploadedBy: req.body?.uploadedBy || 'Workspace User',
+      uploadedBy: req.user?.fullName || req.body?.uploadedBy || 'Workspace User',
+      uploaderId,
+      tenantId,
     })
+
+    // Extract text, chunk, and index in Pinecone when configured
+    try {
+      const extractedText = await extractTextFromBuffer(
+        req.file.buffer,
+        req.file.mimetype,
+        req.file.originalname
+      )
+      const chunks = chunkText(extractedText)
+      if (chunks.length > 0) {
+        const indexResult = await indexDocumentInPinecone({
+          documentId: String(saved._id),
+          tenantId,
+          filename: saved.name,
+          uploaderId,
+          chunks,
+        })
+        if (indexResult.indexed) {
+          saved.chunkCount = indexResult.chunkCount
+          saved.vectorIndexed = true
+          await saved.save()
+        }
+      }
+    } catch (ragErr) {
+      console.warn('Pinecone indexing skipped:', ragErr.message)
+    }
 
     await AuditLog.create({
       actor: saved.uploadedBy,
-      role: req.body?.role || 'member',
+      role: req.user?.role || req.body?.role || 'member',
       action: 'CLOUDINARY_FILE_UPLOAD',
       resource: `${saved.name} (${saved.publicId})`,
       status: 'Success',
@@ -85,6 +130,19 @@ export const deleteFile = async (req, res, next) => {
     if (!existing) {
       return res.status(404).json({ success: false, message: `File ${id} not found.` })
     }
+
+    const tenantId = resolveTenantId(req)
+    if (existing.tenantId && existing.tenantId !== tenantId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: file belongs to another tenant.',
+      })
+    }
+
+    await deleteDocumentFromPinecone({
+      documentId: String(existing._id),
+      chunkCount: existing.chunkCount || 0,
+    }).catch(() => {})
 
     if (existing.publicId) {
       await cloudinary.uploader

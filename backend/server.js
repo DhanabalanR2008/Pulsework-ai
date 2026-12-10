@@ -16,6 +16,7 @@ import userRoutes from './routes/userRoutes.js'
 import fileRoutes from './routes/fileRoutes.js'
 import aiRoutes from './routes/aiRoutes.js'
 import auditRoutes from './routes/auditRoutes.js'
+import documentQaRoutes from './routes/documentQaRoutes.js'
 
 const REQUIRED_ENV = ['JWT_SECRET', 'MONGODB_URI']
 if (process.env.NODE_ENV !== 'test') {
@@ -66,6 +67,7 @@ app.use('/api/employees', employeeRoutes)
 app.use('/api/files', fileRoutes)
 app.use('/api/ai', aiRoutes)
 app.use('/api/audit-logs', auditRoutes)
+app.use('/api/document-qa', documentQaRoutes)
 
 app.use(notFound)
 app.use(errorHandler)
