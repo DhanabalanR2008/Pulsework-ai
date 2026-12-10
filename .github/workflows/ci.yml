@@ -1,4 +1,4 @@
-﻿name: PulseWorks AI CI Pipeline
+name: PulseWorks AI CI Pipeline
 
 on:
   push:
@@ -13,7 +13,7 @@ jobs:
 
     env:
       JWT_SECRET: ${{ secrets.JWT_SECRET }}
-      MONGODB_URI: mongodb://127.0.0.1:27017/pulseDB_test
+  
 
     defaults:
       run:

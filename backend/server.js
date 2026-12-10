@@ -18,10 +18,12 @@ import aiRoutes from './routes/aiRoutes.js'
 import auditRoutes from './routes/auditRoutes.js'
 
 const REQUIRED_ENV = ['JWT_SECRET', 'MONGODB_URI']
-for (const key of REQUIRED_ENV) {
-  if (!process.env[key]) {
-    console.error(`Startup failed: Required environment variable ${key} is missing.`)
-    process.exit(1)
+if (process.env.NODE_ENV !== 'test') {
+  for (const key of REQUIRED_ENV) {
+    if (!process.env[key]) {
+      console.error(`Startup failed: Required environment variable ${key} is missing.`)
+      process.exit(1)
+    }
   }
 }
 
