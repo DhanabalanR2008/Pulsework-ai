@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlertCircle, FileText, Loader2, Send, Sparkles, Upload } from 'lucide-react'
+import { AlertCircle, FileText, Loader2, Paperclip, Send, Sparkles } from 'lucide-react'
 import { useWorkspace } from '@/context/useWorkspace'
 import { aiApiService } from '@/services/aiApiService'
 import { fileApiService } from '@/services/fileApiService'
@@ -54,6 +54,7 @@ export function AiAssistantPage() {
       )
       setFiles((prev) => [uploaded, ...prev])
       setSelectedDocId(uploaded._id)
+      setMode('documents')
     } catch (err) {
       setErrorMsg(err.response?.data?.message || err.message || 'Document upload failed.')
     } finally {
@@ -103,72 +104,6 @@ export function AiAssistantPage() {
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-2xl flex-col justify-center py-6 space-y-6">
-      {/* Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-2">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setMode('documents')}
-            className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
-              mode === 'documents'
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Ask Attached Documents (Pinecone RAG)
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('general')}
-            className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
-              mode === 'general'
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            General AI Chat
-          </button>
-        </div>
-
-        {mode === 'documents' && (
-          <div className="flex items-center gap-2">
-            <select
-              value={selectedDocId}
-              onChange={(e) => setSelectedDocId(e.target.value)}
-              aria-label="Select document scope"
-              className="h-8 max-w-44 rounded-lg border border-input bg-background px-2 text-xs outline-none"
-            >
-              <option value="">All Tenant Documents ({files.length})</option>
-              {files.map((f) => (
-                <option key={f._id} value={f._id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.txt,.md,.csv,.json"
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted disabled:opacity-60"
-            >
-              {uploading ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Upload className="size-3.5" />
-              )}
-              <span>{uploading ? 'Indexing...' : 'Upload PDF'}</span>
-            </button>
-          </div>
-        )}
-      </div>
-
       {errorMsg && (
         <div className="flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-xs text-destructive">
           <AlertCircle className="size-4 shrink-0" />
@@ -182,9 +117,7 @@ export function AiAssistantPage() {
             Hello, {firstName}.
           </h1>
           <p className="text-xl sm:text-2xl font-normal tracking-tight text-muted-foreground/70">
-            {mode === 'documents'
-              ? 'Upload a PDF and ask questions about your documents.'
-              : 'How can I help you?'}
+            How can I help you?
           </p>
         </div>
       ) : (
@@ -220,19 +153,15 @@ export function AiAssistantPage() {
           {isSubmitting && (
             <div className="flex items-center gap-2 text-xs text-muted-foreground pl-1">
               <Loader2 className="size-3.5 animate-spin text-emerald-600 dark:text-indigo-500" />
-              <span>
-                {mode === 'documents'
-                  ? 'Searching Pinecone vectors & generating answer...'
-                  : 'Thinking...'}
-              </span>
+              <span>{mode === 'documents' ? 'Searching documents...' : 'Thinking...'}</span>
             </div>
           )}
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-2">
-        <div className="flex items-center gap-3 rounded-full border border-emerald-500/40 dark:border-indigo-400/50 bg-card px-3.5 py-2.5 shadow-[0_8px_30px_rgba(16,185,129,0.14)] dark:shadow-[0_8px_30px_rgba(99,102,241,0.16)] transition-shadow focus-within:border-emerald-600 dark:focus-within:border-indigo-500">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-teal-600 dark:from-indigo-600 dark:to-violet-600 text-white shadow-sm">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3">
+        <div className="flex items-center gap-2 rounded-full border border-emerald-500/40 dark:border-indigo-400/50 bg-card px-3 py-2 shadow-[0_8px_30px_rgba(16,185,129,0.14)] dark:shadow-[0_8px_30px_rgba(99,102,241,0.16)] transition-shadow focus-within:border-emerald-600 dark:focus-within:border-indigo-500">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-teal-600 dark:from-indigo-600 dark:to-violet-600 text-white shadow-sm">
             <Sparkles className="size-4" aria-hidden="true" />
           </div>
 
@@ -240,8 +169,8 @@ export function AiAssistantPage() {
             type="text"
             placeholder={
               mode === 'documents'
-                ? 'Ask a question about your uploaded PDFs or documents...'
-                : 'Ask anything, generate ideas, or create actions ...'
+                ? 'Ask a question about your uploaded PDFs...'
+                : 'Ask anything...'
             }
             disabled={isSubmitting}
             aria-label="Ask AI anything"
@@ -250,11 +179,34 @@ export function AiAssistantPage() {
             {...register('question')}
           />
 
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.txt,.md,.csv,.json"
+            onChange={handleFileUpload}
+            className="hidden"
+          />
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            title="Upload PDF"
+            aria-label="Upload PDF"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors disabled:opacity-50"
+          >
+            {uploading ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Paperclip className="size-4" />
+            )}
+          </button>
+
           <button
             type="submit"
             disabled={isSubmitting}
             aria-label="Send prompt"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-teal-600 dark:from-indigo-600 dark:to-violet-600 text-white shadow-sm transition-transform hover:scale-105 active:scale-95 disabled:opacity-60"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-teal-600 dark:from-indigo-600 dark:to-violet-600 text-white shadow-sm transition-transform hover:scale-105 active:scale-95 disabled:opacity-60"
           >
             {isSubmitting ? (
               <Loader2 className="size-4 animate-spin" />
@@ -262,6 +214,50 @@ export function AiAssistantPage() {
               <Send className="size-4" />
             )}
           </button>
+        </div>
+
+        {/* Minimal inline controls */}
+        <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
+          <div className="inline-flex rounded-full bg-muted/60 p-0.5">
+            <button
+              type="button"
+              onClick={() => setMode('documents')}
+              className={`rounded-full px-3 py-1 text-[11px] font-medium transition-colors ${
+                mode === 'documents'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'hover:text-foreground'
+              }`}
+            >
+              Documents
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('general')}
+              className={`rounded-full px-3 py-1 text-[11px] font-medium transition-colors ${
+                mode === 'general'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'hover:text-foreground'
+              }`}
+            >
+              General
+            </button>
+          </div>
+
+          {mode === 'documents' && files.length > 0 && (
+            <select
+              value={selectedDocId}
+              onChange={(e) => setSelectedDocId(e.target.value)}
+              aria-label="Select document scope"
+              className="h-7 max-w-48 rounded-full border border-border/70 bg-transparent px-2.5 text-[11px] text-foreground outline-none"
+            >
+              <option value="">All docs ({files.length})</option>
+              {files.map((f) => (
+                <option key={f._id} value={f._id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         {errors.question && (
