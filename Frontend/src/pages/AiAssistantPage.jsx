@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AlertCircle, FileText, Loader2, Paperclip, Send, Sparkles } from 'lucide-react'
@@ -13,8 +13,6 @@ export function AiAssistantPage() {
   const [mode, setMode] = useState('documents')
   const [messages, setMessages] = useState([])
   const [errorMsg, setErrorMsg] = useState('')
-  const [files, setFiles] = useState([])
-  const [selectedDocId, setSelectedDocId] = useState('')
   const [uploading, setUploading] = useState(false)
   const fileInputRef = useRef(null)
 
@@ -28,32 +26,17 @@ export function AiAssistantPage() {
     defaultValues: { question: '' },
   })
 
-  const loadFiles = async () => {
-    try {
-      const list = await fileApiService.getAll()
-      setFiles(Array.isArray(list) ? list : [])
-    } catch {
-      // ignore initial fetch error
-    }
-  }
-
-  useEffect(() => {
-    loadFiles()
-  }, [])
-
   const handleFileUpload = async (event) => {
     const selected = event.target.files?.[0]
     if (!selected) return
     setErrorMsg('')
     setUploading(true)
     try {
-      const uploaded = await fileApiService.upload(
+      await fileApiService.upload(
         selected,
         currentUser?.name || 'Workspace User',
         currentUser?.role || 'employee'
       )
-      setFiles((prev) => [uploaded, ...prev])
-      setSelectedDocId(uploaded._id)
       setMode('documents')
     } catch (err) {
       setErrorMsg(err.response?.data?.message || err.message || 'Document upload failed.')
@@ -69,7 +52,6 @@ export function AiAssistantPage() {
       if (mode === 'documents') {
         const res = await documentQaService.askQuestion({
           question: data.question,
-          documentId: selectedDocId || undefined,
         })
         setMessages((prev) => [
           ...prev,
@@ -242,22 +224,6 @@ export function AiAssistantPage() {
               General
             </button>
           </div>
-
-          {mode === 'documents' && files.length > 0 && (
-            <select
-              value={selectedDocId}
-              onChange={(e) => setSelectedDocId(e.target.value)}
-              aria-label="Select document scope"
-              className="h-7 max-w-48 rounded-full border border-border/70 bg-transparent px-2.5 text-[11px] text-foreground outline-none"
-            >
-              <option value="">All docs ({files.length})</option>
-              {files.map((f) => (
-                <option key={f._id} value={f._id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-          )}
         </div>
 
         {errors.question && (
