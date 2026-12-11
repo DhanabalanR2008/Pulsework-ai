@@ -2,11 +2,12 @@ import mongoose from 'mongoose'
 import cloudinary from '../config/cloundinaryConfig.js'
 import { FileRecord } from '../models/File.js'
 import { AuditLog } from '../models/AuditLog.js'
-import { extractTextFromBuffer, chunkText } from '../utils/textChunker.js'
+import { extractTextFromBuffer } from '../services/pdfExtractor.js'
+import { chunkText } from '../services/textChunkService.js'
 import {
   deleteDocumentFromPinecone,
-  indexDocumentInPinecone,
-} from '../utils/pineconeRag.js'
+  storeChunks,
+} from '../services/pineconeService.js'
 
 function resolveTenantId(req) {
   return (req.user?.organization || req.body?.tenantId || 'Enterprise Workspace').trim()
@@ -89,7 +90,7 @@ export const uploadFile = async (req, res, next) => {
       )
       const chunks = chunkText(extractedText)
       if (chunks.length > 0) {
-        const indexResult = await indexDocumentInPinecone({
+        const indexResult = await storeChunks({
           documentId: String(saved._id),
           tenantId,
           filename: saved.name,

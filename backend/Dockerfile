@@ -24,6 +24,7 @@ COPY --from=build /app/controllers ./controllers
 COPY --from=build /app/middleware ./middleware
 COPY --from=build /app/models ./models
 COPY --from=build /app/routes ./routes
+COPY --from=build /app/services ./services
 COPY --from=build /app/utils ./utils
 COPY --from=build /app/server.js ./server.js
 

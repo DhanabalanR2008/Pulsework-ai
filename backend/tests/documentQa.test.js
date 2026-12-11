@@ -83,7 +83,7 @@ jest.unstable_mockModule('../config/aiConfig.js', () => ({
 }))
 
 const { app } = await import('../server.js')
-const { chunkText } = await import('../utils/textChunker.js')
+const { chunkText } = await import('../services/textChunkService.js')
 
 let mongoServer
 

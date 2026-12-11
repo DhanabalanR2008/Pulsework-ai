@@ -28,6 +28,14 @@ jest.unstable_mockModule('../config/cloundinaryConfig.js', () => ({
   },
 }))
 
+jest.unstable_mockModule('../config/pineconeConfig.js', () => ({
+  getPineconeIndex: () => null,
+  pineconeConfig: {
+    indexName: 'pulseworks-docs',
+    dimensions: 768,
+  },
+}))
+
 const { app } = await import('../server.js')
 
 let mongoServer
