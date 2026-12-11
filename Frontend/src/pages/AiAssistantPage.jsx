@@ -22,8 +22,9 @@ export function AiAssistantPage() {
     fileApiService
       .getAll()
       .then((list) => {
-        if (Array.isArray(list)) {
+        if (Array.isArray(list) && list.length > 0) {
           setDocCount(list.length)
+          setLastUploadedName(list[0].name || '')
         }
       })
       .catch(() => {})
