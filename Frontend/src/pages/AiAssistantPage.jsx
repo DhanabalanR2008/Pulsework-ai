@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlertCircle, FileText, Loader2, Paperclip, Send, Sparkles } from 'lucide-react'
+import { AlertCircle, CheckCircle2, FileText, Loader2, Paperclip, Send, Sparkles } from 'lucide-react'
 import { useWorkspace } from '@/context/useWorkspace'
 import { aiApiService } from '@/services/aiApiService'
 import { fileApiService } from '@/services/fileApiService'
@@ -14,7 +14,20 @@ export function AiAssistantPage() {
   const [messages, setMessages] = useState([])
   const [errorMsg, setErrorMsg] = useState('')
   const [uploading, setUploading] = useState(false)
+  const [docCount, setDocCount] = useState(0)
+  const [lastUploadedName, setLastUploadedName] = useState('')
   const fileInputRef = useRef(null)
+
+  useEffect(() => {
+    fileApiService
+      .getAll()
+      .then((list) => {
+        if (Array.isArray(list)) {
+          setDocCount(list.length)
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   const {
     register,
@@ -32,11 +45,13 @@ export function AiAssistantPage() {
     setErrorMsg('')
     setUploading(true)
     try {
-      await fileApiService.upload(
+      const uploaded = await fileApiService.upload(
         selected,
         currentUser?.name || 'Workspace User',
         currentUser?.role || 'employee'
       )
+      setDocCount((prev) => prev + 1)
+      setLastUploadedName(uploaded?.name || selected.name)
       setMode('documents')
     } catch (err) {
       setErrorMsg(err.response?.data?.message || err.message || 'Document upload failed.')
@@ -224,6 +239,39 @@ export function AiAssistantPage() {
               General
             </button>
           </div>
+
+          {mode === 'documents' && (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                uploading
+                  ? 'bg-muted text-muted-foreground'
+                  : docCount > 0 || lastUploadedName
+                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-muted/60 text-muted-foreground'
+              }`}
+            >
+              {uploading ? (
+                <>
+                  <Loader2 className="size-3 animate-spin" />
+                  <span>Uploading PDF...</span>
+                </>
+              ) : lastUploadedName ? (
+                <>
+                  <CheckCircle2 className="size-3" />
+                  <span className="max-w-44 truncate">Uploaded: {lastUploadedName}</span>
+                </>
+              ) : docCount > 0 ? (
+                <>
+                  <CheckCircle2 className="size-3" />
+                  <span>
+                    {docCount} {docCount === 1 ? 'document' : 'documents'} uploaded
+                  </span>
+                </>
+              ) : (
+                <span>No document uploaded</span>
+              )}
+            </span>
+          )}
         </div>
 
         {errors.question && (
